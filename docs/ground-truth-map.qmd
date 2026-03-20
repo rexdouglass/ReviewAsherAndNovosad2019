@@ -1,0 +1,94 @@
+---
+title: "Ground Truth Map"
+---
+
+This page defines the replication targets we should treat as ground truth while porting the Stata code to R.
+
+Two environment facts matter:
+
+- No `stata` binary is available on PATH in this workspace.
+- No prior Stata run logs or rendered package outputs were found in the repository.
+
+That means our current ground-truth hierarchy is:
+
+1. The published paper tables and figures.
+2. The numeric claims made in the prose of the paper.
+3. The online appendix tables and figures.
+4. The upstream Stata scripts and templates, which tell us which artifact should reproduce which paper object.
+
+## Headline numeric checkpoints from the prose
+
+These are the first numbers to check when the early public-use R ports start producing output.
+
+| Claim | Paper page | Linked paper object | Stata source |
+|---|---:|---|---|
+| Villages just above the threshold are `22 percentage points` more likely to receive a road. | 2 | Table 2, Figure 4 | `first_stage.do` |
+| Outcomes are observed on average `four years after road completion`. | 2 | timing context for all outcome tables | `roads_by_year.do`, build timing in working data |
+| Roads cause a `12.9 percentage point` increase in public bus availability, more than doubling the `11.8 percent` control mean. | 16 | Table 4 | `transportation.do` |
+| Roads cause a `9.2 percentage point` reduction in agricultural work share and a `7.2 percentage point` increase in non-agricultural manual labor. | 17 | Table 5 | `labor.do` |
+| The labor reallocation is strongest for the landless: `11.7 percentage points`; by age the effects are `8.5` and `9.3` percentage points for ages 21-40 and 41-60; younger men show a `-8.5 percentage point` effect versus `-2.0` for younger women. | 18 | Table A5 | `ag_land_gender.do` |
+| Non-farm village employment rises `27 percent` overall with `p = 0.09`; retail rises `33 percent`; the level effect is about `4.2 new jobs` per village, enough to explain only `23%` of the labor reallocation point estimate. | 19 | Table 6 | `firms.do` |
+| Preferred agricultural-yield effect is about `1.7%` or `0.044 SD`, and the paper says it can rule out `6.8%` or `0.25 SD` yield gains with 95% confidence. | 20 | Table 7 | `agriculture.do` |
+| Predicted consumption rises only a statistically insignificant `2%`; the paper says it can rule out a `10%` increase with `95% confidence`. | 21 | Table 8, Figure 6 | `cons_master_table.do`, `percentile_plot.do` |
+| Asset effects are also small: the normalized asset index is a statistically insignificant `0.11 standard deviation` increase. | 21 | Table 8 | `cons_master_table.do` |
+| The paper says roads do not affect adults who are not working or in unclassifiable occupations. | 23 | Table A12 | `unemp.do` |
+| The paper says there is no evidence that the sanitation threshold is driving the results. | 23 | Table A13 | `tsc.do` |
+| The paper says there is `no evidence of spillovers` within a `5 km` radius and that equality with the main transportation and agricultural-occupation point estimates can be rejected. | 24 | Table A14 | `family_index.do` |
+
+## Main paper objects
+
+| Object | Paper page | Stata source | Primary input(s) | Ground-truth target | Port stage |
+|---|---:|---|---|---|---|
+| Table 1: Summary statistics and balance | 32 | `balance.do` | `pmgsy_working_aer.dta` | All reported means, RD coefficients, `N`, and `R2` values. | early public-use |
+| Table 2: First stage | 33 | `first_stage.do` | `pmgsy_working_aer.dta` | Coefficients, standard errors, F statistics, `N`, and `R2` across bandwidths. | early public-use |
+| Table 3: Impact of new road on indices of major outcomes | 33 | `family_index.do` | `pmgsy_working_aer_mainsample.dta` | All family-index IV estimates and summary rows. | early public-use |
+| Table 4: Impact of new road on transportation | 34 | `transportation.do` | `pmgsy_working_aer_mainsample.dta` | All transportation coefficients and control means, especially public bus and auto-rickshaw. | early public-use |
+| Table 5: Impact of new road on occupation and income source | 34 | `labor.do` | `pmgsy_working_aer_mainsample.dta` | Occupation-share and household-income-source estimates, especially agriculture and manual labor. | early public-use |
+| Table 6: Impact of new road on firms | 35 | `firms.do` | `pmgsy_working_aer_mainsample.dta` | Log and level employment effects overall and by sector. | early public-use |
+| Table 7: Impact of new road on agricultural outcomes | 36 | `agriculture.do` | `pmgsy_working_aer_mainsample.dta` | Yield, input, land, and crop-choice estimates. | early public-use |
+| Table 8: Impact of new road on predicted consumption, earnings and assets | 37 | `cons_master_table.do` | `cons_boot_in` plus `pmgsy_working_aer_mainsample.dta` | Consumption, income, night lights, and asset estimates. | proprietary branch |
+| Figure 1: Timeline of data sources, with count of roads completed under PMGSY by year | 38 | `roads_by_year.do` | `comp_roads_DVW2.dta` | Manual figure shape and yearly road-completion counts from exported Excel. | early public-use |
+| Figure 2: Balance of baseline village characteristics | 39 | `balance_fig.do` | `pmgsy_working_aer_mainsample.dta` | Signs, discontinuity shapes, and scale of baseline-balance plots. | early public-use |
+| Figure 3: Distribution of running variable | 40 | `running_var.do` | `pmgsy_working_aer.dta` | Smooth density around the threshold. | early public-use |
+| Figure 4: First stage | 41 | `first_stage.do` | `pmgsy_working_aer.dta` | Reduced-form jump in road receipt at the threshold. | early public-use |
+| Figure 5: Reduced form on major outcome indices | 42 | `family_binscatter.do` | `pmgsy_working_aer_mainsample.dta` | Visual discontinuities for transportation and occupation, little movement for firms, agriculture, and welfare. | early public-use |
+| Figure 6: Distributional impacts on predicted consumption | 43 | `percentile_plot.do` | percentile files plus `cons_boot_in` | Near-zero effects across the within-village predicted-consumption distribution. | proprietary branch |
+
+## Appendix objects
+
+The appendix tables A1-A14 and Figures A1-A2 appear both in the full paper PDF and in the separate online appendix PDF. The separate appendix pages are included below because they are easier to cite during replication.
+
+| Object | Paper page | Appendix page | Stata source | Primary input(s) | Ground-truth target | Port stage |
+|---|---:|---:|---|---|---|---|
+| Table A1: Correlates of NDVI and EVI proxies for agricultural production | 44 | 2 | `ndvi_validation_table.do` | `ndvi_pc01.dta`, `evi_pc01.dta`, `ddp_master_nddp_price05_long.dta`, SHRUG, `pmgsy_working_aer.dta` | All village-level and district-level validation regressions. | public-use with SHRUG |
+| Table A2: Summary statistics, by paved road at baseline | 45 | 3 | `table_pc01_sumstats.do` | `shrug_pcec.dta` | All means and standard deviations by baseline road status. | public-use with SHRUG |
+| Table A3: Sectoral distribution of non-agricultural manual laborers | 46 | 4 | `nss_manlab_sect_shares.do` | external NSS Schedule 10 data | Sector shares for non-ag manual labor, especially construction. | proprietary branch |
+| Table A4: Impact of new road on distribution of landholdings | 46 | 4 | `acre_share.do` | `pmgsy_working_aer_mainsample.dta` | Landholding-share estimates for landless, 0-2, 2-4, and 4+ acres. | early public-use |
+| Table A5: Impact of new road on agricultural labor share by land, age, and gender | 47 | 5 | `ag_land_gender.do` | `pmgsy_working_aer_mainsample.dta` | Heterogeneity estimates by landholding and demographic subgroup. | early public-use |
+| Table A6: Consumption prediction first stage | 48 | 6 | `ihds_impute_coefs.do` | IHDS-derived temporary file | First-stage consumption-prediction weights and coefficients. | proprietary branch |
+| Table A7: Impact of new road on all predictors of consumption | 49 | 7 | `cons_disaggregated.do` | `pmgsy_working_aer_mainsample.dta` | All village-share estimates for the asset and housing predictors of consumption. | early public-use |
+| Table A8: Impact of new road on log predicted consumption, by education and occupation | 50 | 8 | `cons_ed_occ_table.do` | `cons_boot_in` | Subgroup consumption estimates by education and occupation. | proprietary branch |
+| Table A9: First stage and reduced form estimates, main and placebo samples | 51 | 9 | `placebo_index.do` | `pmgsy_working_aer.dta` | Main-sample and placebo-sample first stage and reduced-form comparisons. | early public-use |
+| Table A10: Impact of new road on indices of major outcomes, by kernel and bandwidth | 52 | 10 | `family_index_altspecs.do` | `pmgsy_working_aer.dta` | Robustness of the family-index estimates across kernel and bandwidth choices. | early public-use |
+| Table A11: Impact of new road on population growth, age distribution and gender ratios | 53 | 11 | `pop_age_gender.do` | `pmgsy_working_aer_mainsample.dta` | Population growth, age-share, and male-share estimates. | early public-use |
+| Table A12: Impact of new road on unemployment | 54 | 12 | `unemp.do` | `pmgsy_working_aer_mainsample.dta` | Effects on unemployment and unclassifiable occupations. | early public-use |
+| Table A13: Impact of new road on sanitation | 55 | 13 | `tsc.do` | `pmgsy_working_aer_mainsample.dta` | Threshold-discontinuity checks for open defecation and toilet access. | early public-use |
+| Table A14: Spillovers: impact of new road on nearby villages | 56 | 14 | `family_index.do` | `pmgsy_working_aer_mainsample.dta` plus spillover outcomes created in the build | Spillover-index and nearby-unemployment estimates. | raw-build only for full regeneration, but cited as ground truth now |
+| Figure A1: Histogram of habitation populations (PMGSY OMMS) | 57 | 15 | `hl_pop_hist.do` | `pmgsy_2015.dta` | Histogram shape, thresholds at 500 and 1000, and frequency scale. | early public-use |
+| Figure A2: Sample page from SECC | 58 | 16 | none; manual figure | manual source image | Visual reference only. | manual artifact |
+
+## How to use this during replication
+
+When a script is ported to R, compare outputs in this order:
+
+1. Exact table cells when the object is a table.
+2. Headline numeric claims from the prose tied to that table.
+3. Figure shape, discontinuity direction, and scale when the object is a figure.
+
+That means the first practical R-port checkpoints should be:
+
+1. Table 2 and Figure 4 from `first_stage.do`
+2. Table 1 and Figure 3 from `balance.do` and `running_var.do`
+3. Tables 3-7 and Figure 5 from the main public-use outcome scripts
+
+Once those match, the appendix public-use tables become the next layer of confirmation before we spend time on the deeper raw-build and proprietary branches.

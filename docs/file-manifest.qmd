@@ -1,0 +1,132 @@
+---
+title: "Original File Manifest"
+---
+
+This page is exhaustive: every original upstream file now stored under `inputs/` and `vendor/icpsr/109703-V2/` is listed once.
+
+`Status` is meant to guide the R port:
+
+- `early public-use target`: can be checked now against the shipped `.dta` files.
+- `public-use with SHRUG`: runnable once SHRUG is supplied.
+- `raw-build only`: belongs to the deeper data-construction branch.
+- `proprietary branch`: depends on data not shipped in the public package.
+- `format/support only`: no substantive statistics to port, but needed to reproduce presentation or helper behavior.
+
+## Source artifacts
+
+- `inputs/papers/asher-novosad-roads.pdf`: Canonical paper PDF. It is the narrative reference for all tables, figures, and claims that the Stata code is trying to reproduce. Status: reference input only.
+- `inputs/papers/duplicates/asher-novosad-roads (1).pdf`: Byte-identical duplicate of the main paper PDF. Kept only for provenance and not needed by the workflow. Status: reference input only.
+- `inputs/papers/11639-online-appendix.pdf`: Online appendix PDF. It anchors the appendix table and figure scripts and is the benchmark for appendix-output matching. Status: reference input only.
+- `inputs/archives/109703-V2.zip`: Original ICPSR archive as downloaded. It is the upstream source for `vendor/icpsr/109703-V2/` and useful if we need to verify packaging or re-extract the vendor tree. Status: archive provenance only.
+
+## Package documentation
+
+- `vendor/icpsr/109703-V2/readme.docx`: Authors' editable replication instructions. It describes the launch order, the shipped files, and the missing proprietary branches. Status: reference input only.
+- `vendor/icpsr/109703-V2/readme.pdf`: PDF version of the same instructions. It is the fixed-format counterpart to the DOCX and helps confirm the intended scope of the public package. Status: reference input only.
+
+## Core orchestration and helper code
+
+- `vendor/icpsr/109703-V2/code/config.do`: Environment bootstrapper from the replication-package template. It opens a log and sets local ado paths before the main scripts run. Downstream: `paper_results_aer_final.do` and any wrapper that imitates the authors' launch pattern. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/settings.do`: Central global-definition file. It sets directory globals, sample restrictions, output paths, table-template paths, and loads helper programs from `pmgsy_include.do`. Downstream: almost every `.do` file in the package. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/pmgsy_include.do`: Large helper-program library. It defines merge helpers, fuzzy-matching support, RD plotting helpers, GNU parallel wrappers, and loads `code/stata-tex/stata-tex.do`. Downstream: `settings.do`, build scripts, and most analysis scripts. Status: early public-use target, though only a subset of helpers must be ported first.
+- `vendor/icpsr/109703-V2/code/install_external_programs.do`: Installs `tabout`, `estout`, `binscatter`, `coefplot`, `reclink`, `reghdfe`, and `semean` from `ssc`. It has no data outputs but is required to run the original Stata code cleanly. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/paper_results_aer_final.do`: Top-level public-results driver. It calls the paper and appendix scripts in sequence and is the best map of which public-use outputs the authors expected to regenerate. Dependencies: `config.do`, `settings.do`, shipped analysis datasets, and the helper stack. Status: early public-use target as an orchestration reference.
+- `vendor/icpsr/109703-V2/code/make_pmgsy_aer.do`: Full-build driver. It starts from raw-build helpers, creates the working analysis files, then calls `paper_results_aer_final.do`. Dependencies: raw PMGSY inputs, SHRUG, several unshipped intermediate sources, and the full helper stack. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/_gweightave2.ado`: Custom `egen` add-on for Anderson-style weighted indices. It underpins the index logic used by the family-index and spillover-index branches. Downstream: index-building code embedded in `prep_pmgsy_aer.do` and related analysis scripts. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/lev.py`: Python Levenshtein-distance implementation tuned for name matching. It supports the `masala` matching helpers in `pmgsy_include.do`, especially during village and block reconciliation. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/label_vars.do`: In-memory variable-label assignment script. It is called late in `prep_pmgsy_aer.do` to improve table and graph readability. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/name_clean.do`: Canonical place-name normalization and manual crosswalk logic for states and districts. It is a key dependency of `pc01_hab_match_aer.do`. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/name_clean_blocks.do`: Block-name cleaning and manual harmonization logic. It complements `name_clean.do` when matching PMGSY locations to census geography. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/input_block_key.do`: Hard-coded state/district/subdistrict lookup table in Stata syntax. It exists to help reconstruct PMGSY geographic keys during raw-data processing. Status: raw-build only.
+
+## Public-use analysis scripts
+
+- `vendor/icpsr/109703-V2/code/balance.do`: Table 1 balance and summary-statistics builder. Reads `data/pmgsy/pmgsy_working_aer.dta`, writes `$tmp/balancedata.csv`, and fills `code/tables/balance_tpl.tex` into `$out/balance.tex`. Called by `paper_results_aer_final.do`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/first_stage.do`: First-stage estimation and binscatter script. Reads `data/pmgsy/pmgsy_working_aer.dta`, writes `$tmp/fs_by_band_data.csv`, fills `code/tables/fs_by_band_tpl.tex`, and exports the RD first-stage plot. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/family_index.do`: Main Anderson-index table script plus spillover index table. Reads `data/pmgsy/pmgsy_working_aer_mainsample.dta`, writes `$tmp/family_index_data.csv`, and fills both `family_index_tpl.tex` and `family_index_spillovers_tpl.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/transportation.do`: Transportation outcome table. Reads the main sample, runs IV regressions for bus, taxi, van, and autorickshaw access, and writes `$out/transportation.tex` through `estout`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/labor.do`: Labor reallocation table. Reads the main sample, estimates occupation-share and income-source effects, and writes `$out/labor_shift_rd_final.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/firms.do`: Firm-employment table in logs and levels. Reads the main sample, writes `$tmp/firms_data.csv`, and fills `code/tables/firms_tpl.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/agriculture.do`: Agriculture-results table. Reads the main sample, writes `$tmp/ag_master_data.csv`, and fills `code/tables/ag_master_tpl.tex` with NDVI, EVI, irrigation, land, and crop-choice outcomes. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/cons_master_table.do`: Main consumption-results script. It reads `$pmgsy_data/cons_boot_in`, which is created only after the proprietary consumption branch has run, and fills `cons_master_boot_tpl.tex`. Status: proprietary branch.
+- `vendor/icpsr/109703-V2/code/roads_by_year.do`: Timeline helper for Figure 1. Reads `data/misc_data/pmgsy/scrape/comp_roads_DVW2.dta`, collapses completions by year, and exports an Excel sheet rather than a finished figure. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/balance_fig.do`: Balance-figure generator. Reads the main sample, residualizes control variables, saves intermediate binned results, and exports EPS figure files. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/running_var.do`: Running-variable histogram script. Reads `data/pmgsy/pmgsy_working_aer.dta` and exports the population histogram used to diagnose the RD running variable. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/family_binscatter.do`: Index binscatter generator. Reads the main sample, saves graph objects and binned intermediates, and exports the family-index binscatter panels. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/percentile_plot.do`: Consumption-distribution plot script. Reads percentile-specific imputed-consumption files plus `cons_boot_in`, so it lives entirely on the proprietary consumption branch. Status: proprietary branch.
+- `vendor/icpsr/109703-V2/code/ndvi_validation_table.do`: NDVI/EVI validation script. Combines shipped NDVI/EVI/DDP files, SHRUG geography, and the working analysis data to fill `ndvi_ag_validation_tpl.tex`. Status: public-use with SHRUG.
+- `vendor/icpsr/109703-V2/code/table_pc01_sumstats.do`: Appendix village summary-statistics script. Reads `shrug_pcec.dta` directly and fills `pc01_sumstats_tpl.tex`. Status: public-use with SHRUG.
+- `vendor/icpsr/109703-V2/code/nss_manlab_sect_shares.do`: NSS-based sector decomposition for non-agricultural manual labor. Reads `~/iec1/misc_data/nss68/nss_sch10.dta`, writes `$tmp/nss_manlab_sectors.csv`, and fills `nss_manlab_sectors_tpl.tex`. Status: proprietary branch.
+- `vendor/icpsr/109703-V2/code/acre_share.do`: Landholding-share appendix table. Reads the main sample and writes `$out/acre_share_rd.tex` through `estout`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/ag_land_gender.do`: Heterogeneity table by landholding, age, and gender. Reads the main sample, writes `$tmp/ag_land_gender_data.csv`, and fills `ag_land_gender_tpl.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/ihds_impute_coefs.do`: IHDS consumption-imputation coefficient table. Reads a temporary IHDS-derived file created by `impute_consumption_expenditure_secc_rural.do` and fills `cons_table_ihds_tpl.tex`. Status: proprietary branch.
+- `vendor/icpsr/109703-V2/code/cons_disaggregated.do`: Disaggregated asset and housing-outcome table. Reads the main sample, writes `$tmp/cons_disag_data.csv`, and fills `cons_disag_tpl.tex`. The inputs are already embedded in the public-use main sample. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/cons_ed_occ_table.do`: Consumption-by-education and occupation table. Reads `$pmgsy_data/cons_boot_in`, writes `$tmp/cons_by_ed_occ_boot.csv`, and fills `cons_by_ed_occ_boot_tpl.tex`. Status: proprietary branch.
+- `vendor/icpsr/109703-V2/code/placebo_index.do`: Placebo table across the first stage and major outcome families. Reads `data/pmgsy/pmgsy_working_aer.dta`, writes `$tmp/placebo_index_data.csv`, and fills `placebo_index_tpl.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/family_index_altspecs.do`: Kernel and bandwidth robustness table. Reads `data/pmgsy/pmgsy_working_aer.dta`, writes `$tmp/family_index_altspecs_data.csv`, and fills `family_index_altspecs_tpl.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/pop_age_gender.do`: Population growth and age/gender composition appendix table. Reads the main sample, writes `$tmp/pop_age_gender_data.csv`, and fills `pop_age_gender_tpl.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/unemp.do`: Unemployment and unclassifiable-labor table. Reads the main sample and writes `$out/unemp_unclass_rd.tex` through `estout`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/tsc.do`: Sanitation appendix table for the high-threshold group. Reads the main sample, writes `$tmp/tsc_data.csv`, and fills `tsc_tpl.tex`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/code/hl_pop_hist.do`: Habitation-population histogram script. Reads `data/pmgsy/pmgsy_2015.dta`, exports an EPS graph, and shells out to `epstopdf`. Status: early public-use target.
+
+## Build and data-construction scripts
+
+- `vendor/icpsr/109703-V2/code/process_pmgsy_data.do`: Raw PMGSY scrape ingester. Reads many unshipped CSVs from `~/iec/misc_data/pmgsy/new_scrape/`, standardizes names and types, and writes the Stata-format raw PMGSY inputs that later feed `merge_new_scrape.do`. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/merge_new_scrape.do`: PMGSY raw-merge script. Reads the processed PMGSY raw `.dta` files from `process_pmgsy_data.do`, reconciles road and habitation records, and writes `data/pmgsy/pmgsy_2015.dta`. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/pc01_hab_match_aer.do`: PMGSY-to-PC01 village matcher. Uses census keys, cleaned names, fuzzy matching, and block reconciliation to produce the village-link file `pc01_hl_village_match`. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/create_pmgsy_aer.do`: Main merged-data constructor. It combines PMGSY, SHRUG, Economic Census, Population Census, night lights, crop data, NDVI/EVI, SECC, BPL, coordinates, and spillover outcomes into `pmgsy_working_aer.dta` and `pmgsy_working_aer_mainsample.dta`. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/prep_pmgsy_aer.do`: Variable-engineering layer on the merged working data. It creates RD variables, treatment timing, controls, family indices, night-light transforms, labor shares, age/gender aggregates, and labeled analysis variables before the final working datasets are saved. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/gen_night_lights_wide.do`: Night-lights reshape helper. Reads long-form village light data and writes the wide-form merge-ready `pc11_poly_nl_wide_pc01` file consumed by `create_pmgsy_aer.do`. Status: raw-build only, though the source `.dta` is shipped.
+- `vendor/icpsr/109703-V2/code/gen_pc11_crops.do`: Crop-indicator builder. Reads `data/pc11_ag/pc11_vd_ag_comm_key.dta`, merges SHRUG PC11 keys, and writes `pc11_crops_shrid` for `create_pmgsy_aer.do`. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/gen_spillover_data_indexes.do`: Spillover-catchment and spillover-index builder. Reads `$tmp/pmgsy_working_aer_tmp`, uses GNU `parallel`, and writes `pmgsy_spillover_outcomes` for the final merge in `create_pmgsy_aer.do`. Status: raw-build only.
+- `vendor/icpsr/109703-V2/code/bootstrap_table_data_prep.do`: Bootstrapped consumption-prep pipeline. It combines IHDS, SECC, and the temporary PMGSY working data to create `cons_boot_in`, household-level imputed consumption, poverty tendencies, and percentile files. Status: proprietary branch.
+- `vendor/icpsr/109703-V2/code/impute_consumption_expenditure_secc_rural.do`: Earlier consumption-imputation pipeline from IHDS into SECC rural data. It produces the household-member temporary file used later by `ihds_impute_coefs.do` and other proprietary consumption steps. Status: proprietary branch.
+
+## Bundled `stata-tex` package
+
+- `vendor/icpsr/109703-V2/code/stata-tex/README.md`: Documentation for the template-based table workflow. It explains how `store_est_tpl` and `table_from_tpl` separate estimation from LaTeX layout. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/stata-tex/stata-tex.do`: Main Stata implementation of the table-template system. It defines the commands that public-use scripts call when they write replacement CSVs and fill LaTeX templates. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/stata-tex/table_tpl.do`: Additional Stata-side support for template-style table workflows. It belongs to the same output stack as `stata-tex.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/stata-tex/table_from_tpl.py`: Python replacement engine for the template workflow. It consumes a template `.tex` file and a replacement CSV and writes the final `.tex` output. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/stata-tex/test.do`: Self-contained test of the `stata-tex` stack using Stata's `auto` data. It is useful when debugging the table machinery independently of the PMGSY analysis. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/stata-tex/treatment_tpl.tex`: Example LaTeX template used by the `stata-tex` documentation and test script. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/stata-tex/sample_table.csv`: Example replacement CSV used with `test.do` and `treatment_tpl.tex`. Status: format/support only.
+
+## Table templates
+
+- `vendor/icpsr/109703-V2/code/tables/ag_land_gender_tpl.tex`: Placeholder LaTeX layout for the landholding and age/gender heterogeneity table. It is filled only by `ag_land_gender.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/ag_master_tpl.tex`: Placeholder LaTeX layout for the main agriculture table. It is filled only by `agriculture.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/balance_tpl.tex`: Placeholder LaTeX layout for the balance table. It is filled only by `balance.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/cons_by_ed_occ_boot_tpl.tex`: Placeholder LaTeX layout for the consumption-by-education/occupation table. It is filled only by `cons_ed_occ_table.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/cons_disag_tpl.tex`: Placeholder LaTeX layout for the disaggregated consumption-components table. It is filled only by `cons_disaggregated.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/cons_master_boot_tpl.tex`: Placeholder LaTeX layout for the main bootstrapped consumption table. It is filled only by `cons_master_table.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/cons_table_ihds_tpl.tex`: Placeholder LaTeX layout for the IHDS coefficient table. It is filled only by `ihds_impute_coefs.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/family_index_altspecs_tpl.tex`: Placeholder LaTeX layout for the kernel/bandwidth robustness table. It is filled only by `family_index_altspecs.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/family_index_spillovers_tpl.tex`: Placeholder LaTeX layout for the spillover family-index table. It is filled only by `family_index.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/family_index_tpl.tex`: Placeholder LaTeX layout for the main family-index table. It is filled only by `family_index.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/firms_tpl.tex`: Placeholder LaTeX layout for the firm-employment table. It is filled only by `firms.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/fs_by_band_tpl.tex`: Placeholder LaTeX layout for the first-stage-by-bandwidth table. It is filled only by `first_stage.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/ndvi_ag_validation_tpl.tex`: Placeholder LaTeX layout for the NDVI/EVI validation table. It is filled only by `ndvi_validation_table.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/nss_manlab_sectors_tpl.tex`: Placeholder LaTeX layout for the NSS sector-share table. It is filled only by `nss_manlab_sect_shares.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/pc01_sumstats_tpl.tex`: Placeholder LaTeX layout for the census/SHRUG summary-statistics table. It is filled only by `table_pc01_sumstats.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/placebo_index_tpl.tex`: Placeholder LaTeX layout for the placebo table. It is filled only by `placebo_index.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/pop_age_gender_tpl.tex`: Placeholder LaTeX layout for the population/age/gender table. It is filled only by `pop_age_gender.do`. Status: format/support only.
+- `vendor/icpsr/109703-V2/code/tables/tsc_tpl.tex`: Placeholder LaTeX layout for the sanitation table. It is filled only by `tsc.do`. Status: format/support only.
+
+## Shipped data files
+
+- `vendor/icpsr/109703-V2/data/pmgsy/pmgsy_working_aer.dta`: Full public-use village-level analysis dataset. In a raw rebuild it is produced by `create_pmgsy_aer.do`, and in the public package it is the direct input to `balance.do`, `first_stage.do`, `family_index_altspecs.do`, `placebo_index.do`, `running_var.do`, and part of `ndvi_validation_table.do`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/data/pmgsy/pmgsy_working_aer_mainsample.dta`: Narrower RD main-sample dataset. In a raw rebuild it is the filtered derivative of `pmgsy_working_aer.dta`, and in the public package it feeds most headline regressions and figure scripts. Status: early public-use target.
+- `vendor/icpsr/109703-V2/data/pmgsy/pmgsy_2015.dta`: Shipped PMGSY program file. In a raw rebuild it is produced by `merge_new_scrape.do`; downstream it feeds `create_pmgsy_aer.do` and `hl_pop_hist.do`. Status: early public-use target.
+- `vendor/icpsr/109703-V2/data/misc_data/pmgsy/scrape/comp_roads_DVW2.dta`: Completed-roads PMGSY file. In a raw rebuild it is produced by `process_pmgsy_data.do`; downstream it feeds `roads_by_year.do` and the PMGSY merge logic. Status: early public-use target.
+- `vendor/icpsr/109703-V2/data/ec_collapsed/ec13_collapse_village_pc01.dta`: 2013 Economic Census village collapse. Downstream it is merged in `create_pmgsy_aer.do` and supplies the firm-employment outcomes used by `firms.do`. Status: raw-build input, but analytically embedded in the shipped working data.
+- `vendor/icpsr/109703-V2/data/keys/pc01districtkey.dta`: 2001 Census district-name/code key. It is a geographic reference input for the build branch. Status: raw-build input.
+- `vendor/icpsr/109703-V2/data/keys/pc91pc01districtkey_01superdist.dta`: Harmonized 1991/2001 district crosswalk. Downstream it is used directly by `ndvi_validation_table.do`. Status: public-use with SHRUG.
+- `vendor/icpsr/109703-V2/data/ndvi/ndvi_pc01.dta`: NDVI productivity panel keyed to 2001 villages. Downstream it is merged in `create_pmgsy_aer.do` and read directly in `ndvi_validation_table.do`. Status: public-use with SHRUG.
+- `vendor/icpsr/109703-V2/data/ndvi/evi_pc01.dta`: EVI productivity panel keyed to 2001 villages. It plays the same role as `ndvi_pc01.dta` in both the build and validation branches. Status: public-use with SHRUG.
+- `vendor/icpsr/109703-V2/data/pc11/pc11_hpca_village_pc01.dta`: 2011 houselisting village aggregates linked to PC01 geography. Downstream it is merged in `create_pmgsy_aer.do` and contributes the sanitation outcomes used by `tsc.do`. Status: raw-build input, but already embedded in the shipped working data.
+- `vendor/icpsr/109703-V2/data/pc11_ag/pc11_vd_ag_comm_key.dta`: Village crop-commodity key. Downstream it is the direct source for `gen_pc11_crops.do`. Status: raw-build input.
+- `vendor/icpsr/109703-V2/data/misc_data/night_lights/village_poly_nl_annual.dta`: Long-form annual village night-lights panel. Downstream it is reshaped by `gen_night_lights_wide.do` before entering `create_pmgsy_aer.do`. Status: raw-build input.
+- `vendor/icpsr/109703-V2/data/misc_data/fao/village_cropsuit.dta`: Village crop-suitability measure. Downstream it is merged in `create_pmgsy_aer.do`; from there it also feeds the NDVI/EVI validation regressions through the shipped working data. Status: raw-build input.
+- `vendor/icpsr/109703-V2/data/misc_data/ddp/ddp_master_nddp_price05_long.dta`: District agricultural-output / domestic-product panel in 2005 prices. Downstream it is used directly by `ndvi_validation_table.do`. Status: public-use with SHRUG.
+- `vendor/icpsr/109703-V2/data/.DS_Store`: macOS Finder metadata file. It has no analytical content and should be ignored. Status: no analytical role.

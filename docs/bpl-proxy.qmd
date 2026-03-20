@@ -1,0 +1,85 @@
+---
+title: "BPL Proxy"
+---
+
+This page documents the local reconstruction of the missing `bpl_fam_village.dta` input.
+
+## Why a proxy exists at all
+
+The original public archive does not ship `bpl_fam_village.dta`, and the best current evidence is that the underlying BPL 2002 microdata do not have a normal public researcher download path. At the same time, the original Stata code only uses that file for one merge and only keeps three variables from it.
+
+The relevant Stata references are:
+
+- `vendor/icpsr/109703-V2/code/settings.do:28`
+  The original package points `$bpl` at `data/misc_data/bpl_2002`.
+- `vendor/icpsr/109703-V2/code/create_pmgsy_aer.do:175`
+  The build merges `bpl_fam_village.dta` by `pc01_state_id pc01_village_id` and keeps only `bpl_landed_share`, `bpl_inc_source_subsistence_share`, and `bpl_inc_250plus`.
+- `vendor/icpsr/109703-V2/code/prep_pmgsy_aer.do:13`
+  The post-merge prep step renames `bpl_inc_source_subsistence_share` to `bpl_inc_source_sub_share`.
+- `vendor/icpsr/109703-V2/code/settings.do:122`
+  Those three BPL fields are then used as controls in the analysis.
+
+That matters because the shipped checkpoint [pmgsy_working_aer.dta](/media/skynet3/8tb_a1/rwd_github_private/ReviewAsherAndNovosad2019/vendor/icpsr/109703-V2/data/pmgsy/pmgsy_working_aer.dta) already contains the post-prep versions of those controls. So we can reconstruct the missing file interface, but only by extracting it from a downstream checkpoint.
+
+## What was built
+
+The builder is [build_bpl_proxy_from_working.R](/media/skynet3/8tb_a1/rwd_github_private/ReviewAsherAndNovosad2019/upstream/bpl/build_bpl_proxy_from_working.R). It reads the shipped checkpoint, selects:
+
+- `pc01_state_id`
+- `pc01_village_id`
+- `bpl_landed_share`
+- `bpl_inc_source_sub_share`
+- `bpl_inc_250plus`
+- `_m_bpl_fam`
+
+It then reconstructs the pre-prep file interface by renaming:
+
+- `bpl_inc_source_sub_share` -> `bpl_inc_source_subsistence_share`
+
+The builder writes:
+
+- [bpl_fam_village.dta](/media/skynet3/8tb_a1/rwd_github_private/ReviewAsherAndNovosad2019/upstream/bpl/bpl_fam_village.dta)
+- [bpl_fam_village.csv](/media/skynet3/8tb_a1/rwd_github_private/ReviewAsherAndNovosad2019/upstream/bpl/bpl_fam_village.csv)
+- [bpl_fam_village_proxy_report.txt](/media/skynet3/8tb_a1/rwd_github_private/ReviewAsherAndNovosad2019/upstream/bpl/bpl_fam_village_proxy_report.txt)
+- [bpl_fam_village_proxy_column_audit.csv](/media/skynet3/8tb_a1/rwd_github_private/ReviewAsherAndNovosad2019/upstream/bpl/bpl_fam_village_proxy_column_audit.csv)
+- [external/bpl/bpl_fam_village.dta](/media/skynet3/8tb_a1/rwd_github_private/ReviewAsherAndNovosad2019/external/bpl/bpl_fam_village.dta)
+
+## Integrity summary
+
+At the current repo state, the proxy builder writes:
+
+- `345,797` rows
+- `345,797` unique `pc01_state_id` / `pc01_village_id` keys
+- no duplicate keys
+
+The current nonmissing counts inherited from the shipped checkpoint are:
+
+- `bpl_landed_share`: `257,109`
+- `bpl_inc_source_subsistence_share`: `257,112`
+- `bpl_inc_250plus`: `233,145`
+
+The source checkpoint also carries `_m_bpl_fam`, which is useful as a clue about the original merge state. In the current shipped checkpoint that flag is:
+
+- `1`: `88,262`
+- `3`: `257,535`
+
+That is documented in the generated provenance report, but it is included here because it makes the circularity concrete: this proxy is extracted from an already-merged downstream file.
+
+## What this proxy is good for
+
+- unblocking the path lookup that expects `bpl_fam_village.dta`
+- preserving the original variable interface expected by `create_pmgsy_aer.do`
+- letting the R-side raw-build translation continue upward through the DAG
+- testing merge logic and later transformation code without pretending we have recovered the true BPL source
+
+## What this proxy is not good for
+
+- claiming that the original BPL 2002 village-collapse input has been recovered
+- claiming an independent reconstruction of the BPL branch
+- using BPL availability as evidence that the full raw-build branch is now independent of the shipped checkpoint
+
+## Current rule
+
+This file should always be described as a `checkpoint-derived proxy` or `proxy-backed compatibility file`.
+
+If a downstream node uses this file anywhere in its lineage, that node remains proxy-backed until the original BPL source is obtained from the authors or another documented source.

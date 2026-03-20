@@ -1,0 +1,143 @@
+---
+title: "Dependency DAG"
+---
+
+This page compresses the full file manifest into executable nodes and data artifacts so we can decide where the R port should start.
+
+## Stage-level DAG
+
+```{mermaid}
+flowchart TD
+  cfg["config.do"] --> set["settings.do"]
+  set --> inc["pmgsy_include.do"]
+  inc --> tex["stata-tex/*"]
+
+  rawcsv["raw PMGSY CSV scrape<br/>not shipped"] --> proc["process_pmgsy_data.do"]
+  proc --> rawpmgsy["raw PMGSY .dta files"]
+  rawpmgsy --> merge["merge_new_scrape.do"]
+  merge --> pmgsy2015["data/pmgsy/pmgsy_2015.dta"]
+
+  keys["PC01 village/block keys<br/>not shipped"] --> match["pc01_hab_match_aer.do"]
+  clean["name_clean.do<br/>name_clean_blocks.do<br/>lev.py"] --> match
+  match --> villagekey["pc01_hl_village_match"]
+
+  nlraw["data/misc_data/night_lights/<br/>village_poly_nl_annual.dta"] --> lights["gen_night_lights_wide.do"]
+  lights --> nlwide["pc11_poly_nl_wide_pc01"]
+
+  cropsrc["data/pc11_ag/<br/>pc11_vd_ag_comm_key.dta"] --> crops["gen_pc11_crops.do"]
+  shrug["SHRUG keys + shrug_pcec"] --> crops
+  crops --> cropwide["pc11_crops_shrid"]
+
+  pmgsy2015 --> create["create_pmgsy_aer.do"]
+  villagekey --> create
+  nlwide --> create
+  cropwide --> create
+  shrug --> create
+  ec["ec13_collapse_village_pc01.dta"] --> create
+  ndvi["ndvi_pc01.dta + evi_pc01.dta"] --> create
+  pc11["pc11_hpca_village_pc01.dta"] --> create
+  fao["village_cropsuit.dta"] --> create
+  prop["SECC / BPL / coords / other proprietary inputs"] --> create
+
+  create --> prep["prep_pmgsy_aer.do"]
+  prep --> tmpwork["tmp/pmgsy_working_aer_tmp"]
+  tmpwork --> spill["gen_spillover_data_indexes.do"]
+  spill --> spillout["pmgsy_spillover_outcomes"]
+  create --> work["data/pmgsy/pmgsy_working_aer.dta"]
+  spillout --> work
+  work --> main["data/pmgsy/pmgsy_working_aer_mainsample.dta"]
+
+  set --> whole["whole-sample public-use analyses<br/>balance / first_stage / running_var /<br/>placebo_index / family_index_altspecs"]
+  set --> mainset["main-sample public-use analyses<br/>family_index / transportation / labor /<br/>firms / agriculture / acre_share /<br/>ag_land_gender / pop_age_gender /<br/>cons_disaggregated / unemp / tsc /<br/>balance_fig / family_binscatter"]
+  set --> othpub["other public-use outputs<br/>roads_by_year / hl_pop_hist"]
+  set --> shrugpub["public-use with SHRUG<br/>ndvi_validation_table / table_pc01_sumstats"]
+
+  work --> whole
+  main --> mainset
+  rawpmgsy --> othpub
+  pmgsy2015 --> othpub
+  work --> shrugpub
+  ndvi --> shrugpub
+  ddp["ddp_master_nddp_price05_long.dta"] --> shrugpub
+  shrug --> shrugpub
+
+  prop --> ihds["impute_consumption_expenditure_secc_rural.do<br/>ihds_impute_coefs.do"]
+  prop --> boot["bootstrap_table_data_prep.do"]
+  work --> boot
+  boot --> cons["cons_boot_in + percentiles + hh_imputed_*"]
+  cons --> constab["cons_master_table.do<br/>cons_ed_occ_table.do<br/>percentile_plot.do"]
+  prop --> nss["nss_manlab_sect_shares.do"]
+```
+
+## What the DAG says
+
+The graph separates into four practical layers.
+
+1. Infrastructure: `settings.do`, the helper programs in `pmgsy_include.do`, and the `stata-tex` replacement stack.
+2. Public-use analysis: scripts that read the shipped `pmgsy_working_aer*.dta` files directly.
+3. Raw-build reconstruction: scripts that regenerate those `.dta` files from PMGSY raw inputs, census keys, SHRUG, and other merge sources.
+4. Proprietary branches: consumption and NSS scripts that need data not shipped in the public archive.
+
+That means the first R-port target should not be `make_pmgsy_aer.do` or `create_pmgsy_aer.do`. Those sit deep in the graph and depend on the least reproducible inputs. The fastest credible route is to port the public-use analysis scripts against the shipped analysis files first, confirm their coefficients and tables, and only then walk upward into the raw-build branch.
+
+## Recommended R-port order
+
+### Track A: quickest public-use verification
+
+1. Port the shared infrastructure that public-use scripts actually need.
+   Files: `settings.do`, the subset of `pmgsy_include.do` used for RD binning and helper logic, and a lightweight replacement for the `stata-tex` output flow.
+   Reason: every public-use script depends on this layer.
+
+2. Port the whole-sample identification scripts.
+   Files: `balance.do`, `first_stage.do`, `running_var.do`, `placebo_index.do`, `family_index_altspecs.do`.
+   Reason: they read only `pmgsy_working_aer.dta` and establish that the treatment discontinuity and design diagnostics match the paper.
+
+3. Port the headline main-sample scripts.
+   Files: `family_index.do`, `transportation.do`, `labor.do`, `firms.do`, `agriculture.do`.
+   Reason: these are the core reduced-form results the paper emphasizes.
+
+4. Port the remaining public-use appendix and figure scripts.
+   Files: `acre_share.do`, `ag_land_gender.do`, `balance_fig.do`, `family_binscatter.do`, `pop_age_gender.do`, `unemp.do`, `tsc.do`, `cons_disaggregated.do`, `roads_by_year.do`, `hl_pop_hist.do`.
+   Reason: they still use shipped public data, but they are secondary to the headline identification and outcome tables.
+
+5. Port the SHRUG-dependent public-use scripts after SHRUG is in place.
+   Files: `ndvi_validation_table.do`, `table_pc01_sumstats.do`.
+   Reason: they are still public-use, but they are blocked on an external dependency the repo does not yet contain.
+
+### Track B: full raw-data rebuild
+
+1. Port the pure helpers first.
+   Files: `name_clean.do`, `name_clean_blocks.do`, `input_block_key.do`, relevant helper programs from `pmgsy_include.do`, and the fuzzy-matching logic behind `lev.py`.
+
+2. Port the PMGSY raw-data processing branch.
+   Files: `process_pmgsy_data.do`, `merge_new_scrape.do`.
+   Reason: this branch produces `pmgsy_2015.dta`, which the full build cannot skip.
+
+3. Port the geography and auxiliary-build branch.
+   Files: `pc01_hab_match_aer.do`, `gen_night_lights_wide.do`, `gen_pc11_crops.do`.
+   Reason: `create_pmgsy_aer.do` depends on all three outputs.
+
+4. Port the merged-dataset construction branch.
+   Files: `create_pmgsy_aer.do`, `prep_pmgsy_aer.do`, `gen_spillover_data_indexes.do`.
+   Reason: this branch produces `pmgsy_working_aer.dta` and `pmgsy_working_aer_mainsample.dta`, the two key public-use analysis files.
+
+5. Leave the proprietary consumption and NSS branches for last.
+   Files: `impute_consumption_expenditure_secc_rural.do`, `bootstrap_table_data_prep.do`, `ihds_impute_coefs.do`, `cons_master_table.do`, `cons_ed_occ_table.do`, `percentile_plot.do`, `nss_manlab_sect_shares.do`.
+   Reason: they are deepest in the graph and least reproducible from public inputs.
+
+## First concrete files to start on
+
+If the immediate goal is to port to R and confirm that outputs match Stata, start here:
+
+1. `settings.do`
+2. the public-use subset of `pmgsy_include.do`
+3. `first_stage.do`
+4. `balance.do`
+5. `running_var.do`
+6. `family_index.do`
+7. `transportation.do`
+8. `labor.do`
+9. `firms.do`
+10. `agriculture.do`
+
+That sequence gives a fast path from infrastructure to the identification checks and then to the headline results, all without waiting on unshipped raw data or proprietary branches.

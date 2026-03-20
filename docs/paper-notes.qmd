@@ -1,0 +1,39 @@
+---
+title: "Paper Notes"
+---
+
+## Research question
+
+The paper asks whether connecting rural Indian villages to the paved road network changes local economic development in a meaningful way. The central policy object is the PMGSY rural road program, a large national investment intended to reduce isolation and stimulate rural growth.
+
+## Identification strategy
+
+The core design is a fuzzy regression discontinuity that exploits PMGSY eligibility thresholds tied to village population. Villages just above the relevant population cutoffs were substantially more likely to receive roads, creating quasi-experimental variation in road construction intensity.
+
+The opening pages of the paper report a treatment jump of roughly 22 percentage points at the eligibility threshold, which is the first empirical object we should verify in the replication.
+
+## Data used in the paper
+
+The authors combine several layers of data:
+
+- village-level PMGSY road program records
+- household and firm census microdata
+- village amenities and demographic variables
+- remote-sensing proxies for agricultural productivity and night lights
+
+The public replication archive ships village-level analysis files and several build inputs. The readme also makes clear that some original inputs were proprietary, so a complete end-to-end rebuild of every analysis branch is outside the public package.
+
+## Main findings to anchor the replication
+
+The abstract frames a specific pattern of results that our replication documents should check carefully:
+
+- roads increase transportation access
+- labor shifts out of agriculture and toward wage work
+- village non-farm employment rises only slightly
+- agricultural outcomes, income, assets, and predicted consumption do not show large gains in the short to medium run
+
+That combination matters because the policy narrative around roads often assumes broad local transformation. The paper's claim is narrower: roads seem to ease labor mobility more than they raise village productivity.
+
+## Replication implications
+
+For our workflow, the most important practical consequence is that the headline contribution is not just a first-stage exercise. We will need to verify outcome tables across transportation, labor, firms, agriculture, and the main index specifications, while documenting which consumption-related branches are unavailable in the public release.

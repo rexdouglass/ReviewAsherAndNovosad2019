@@ -1,0 +1,40 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Asher and Novosad (2019)"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Overview
+      - href: paper-notes.qmd
+        text: Paper Notes
+      - href: replication-plan.qmd
+        text: Replication Plan
+      - href: file-manifest.qmd
+        text: File Manifest
+      - href: dependency-dag.qmd
+        text: Dependency DAG
+      - href: ground-truth-map.qmd
+        text: Ground Truth
+      - href: status-report.qmd
+        text: Status Report
+      - href: missing-inputs.qmd
+        text: Missing Inputs
+      - href: bpl-proxy.qmd
+        text: BPL Proxy
+      - href: research-log.qmd
+        text: Research Log
+
+format:
+  html:
+    theme: sandstone
+    css: styles.css
+    toc: true
+    number-sections: true
+
+execute:
+  echo: false
+  warning: false
+  message: false

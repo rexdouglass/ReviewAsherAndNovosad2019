@@ -1,0 +1,62 @@
+node_id,label,node_type,track
+config_do,config.do,script,infrastructure
+settings_do,settings.do,script,infrastructure
+pmgsy_include_do,pmgsy_include.do,script,infrastructure
+stata_tex,stata-tex helpers,helper,infrastructure
+raw_pmgsy_csv,raw PMGSY CSV scrape,input,raw-build
+process_pmgsy_data_do,process_pmgsy_data.do,script,raw-build
+raw_pmgsy_dtas,raw PMGSY dtas,dataset,raw-build
+merge_new_scrape_do,merge_new_scrape.do,script,raw-build
+pmgsy_2015_dta,pmgsy_2015.dta,dataset,raw-build
+pc01_keys,PC01 village and block keys,input,raw-build
+name_clean_helpers,name cleaning helpers,helper,raw-build
+pc01_hab_match_aer_do,pc01_hab_match_aer.do,script,raw-build
+pc01_hl_village_match_dta,pc01_hl_village_match.dta,dataset,raw-build
+village_poly_nl_annual_dta,village_poly_nl_annual.dta,input,raw-build
+gen_night_lights_wide_do,gen_night_lights_wide.do,script,raw-build
+night_lights_wide_dta,pc11_poly_nl_wide_pc01.dta,dataset,raw-build
+pc11_vd_ag_comm_key_dta,pc11_vd_ag_comm_key.dta,input,raw-build
+shrug_bundle,SHRUG keys and shrug_pcec,input,raw-build
+gen_pc11_crops_do,gen_pc11_crops.do,script,raw-build
+pc11_crops_shrid_dta,pc11_crops_shrid.dta,dataset,raw-build
+ec13_collapse_dta,ec13_collapse_village_pc01.dta,input,raw-build
+ndvi_evi_dta,ndvi and evi dtas,input,raw-build
+ddp_price_dta,ddp_master_nddp_price05_long.dta,input,raw-build
+pc11_hpca_dta,pc11_hpca_village_pc01.dta,input,raw-build
+village_cropsuit_dta,village_cropsuit.dta,input,raw-build
+external_support,secc bpl coords and other externals,input,raw-build
+create_pmgsy_aer_do,create_pmgsy_aer.do,script,raw-build
+pmgsy_tmp_preprep_dta,pmgsy_working_aer_tmp_preprep.dta,dataset,raw-build
+prep_pmgsy_aer_do,prep_pmgsy_aer.do,script,raw-build
+pmgsy_tmp_dta,pmgsy_working_aer_tmp.dta,dataset,raw-build
+gen_spillover_data_indexes_do,gen_spillover_data_indexes.do,script,raw-build
+pmgsy_spillover_outcomes_dta,pmgsy_spillover_outcomes.dta,dataset,raw-build
+pmgsy_working_aer_dta,pmgsy_working_aer.dta,dataset,analysis
+pmgsy_working_aer_mainsample_dta,pmgsy_working_aer_mainsample.dta,dataset,analysis
+comp_roads_dvw2_dta,comp_roads_DVW2.dta,input,analysis
+balance_do,balance.do,script,main-paper
+first_stage_do,first_stage.do,script,main-paper
+running_var_do,running_var.do,script,main-paper
+family_index_do,family_index.do,script,main-paper
+transportation_do,transportation.do,script,main-paper
+labor_do,labor.do,script,main-paper
+firms_do,firms.do,script,main-paper
+agriculture_do,agriculture.do,script,main-paper
+roads_by_year_do,roads_by_year.do,script,main-paper
+balance_fig_do,balance_fig.do,script,main-paper
+family_binscatter_do,family_binscatter.do,script,main-paper
+placebo_index_do,placebo_index.do,script,appendix
+family_index_altspecs_do,family_index_altspecs.do,script,appendix
+acre_share_do,acre_share.do,script,appendix
+ag_land_gender_do,ag_land_gender.do,script,appendix
+pop_age_gender_do,pop_age_gender.do,script,appendix
+unemp_do,unemp.do,script,appendix
+tsc_do,tsc.do,script,appendix
+cons_disaggregated_do,cons_disaggregated.do,script,appendix
+hl_pop_hist_do,hl_pop_hist.do,script,appendix
+ndvi_validation_table_do,ndvi_validation_table.do,script,appendix
+table_pc01_sumstats_do,table_pc01_sumstats.do,script,appendix
+ihds_secc_private_input,IHDS and SECC private inputs,input,proprietary
+proprietary_consumption_branch,consumption branch,script,proprietary
+nss_schedule10_input,NSS Schedule 10 input,input,proprietary
+nss_manlab_sect_shares_do,nss_manlab_sect_shares.do,script,proprietary

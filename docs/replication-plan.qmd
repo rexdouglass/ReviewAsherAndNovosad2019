@@ -1,0 +1,41 @@
+---
+title: "Replication Plan"
+---
+
+## Objective
+
+Reproduce the public-use results from the Asher and Novosad archive, document any gaps caused by missing proprietary inputs, and build a clean set of Quarto notes around the process.
+
+## Software prerequisites
+
+- Stata 14.2 or newer, preferably `stata-mp`
+- Python available on the system path for the bundled `stata-tex` table tooling
+- Quarto for rendering the notes in `docs/`
+
+The archive's own readme also notes that `epstopdf` may be needed for figure conversion.
+
+## Input prerequisites
+
+- Vendored ICPSR package at `vendor/icpsr/109703-V2/`
+- SHRUG files under `external/shrug/` or another path passed to the wrapper
+
+## Planned workflow
+
+1. Run `vendor/icpsr/109703-V2/code/install_external_programs.do` inside Stata.
+2. Launch the public-use pipeline through `scripts/run_public_replication.sh`.
+3. Inspect the vendor-generated `tmp/` and `output/` directories for successful table and figure creation.
+4. Copy or summarize the key derived outputs into repo-level notes under `docs/` and, where useful, into `outputs/`.
+5. Record any failures tied to proprietary inputs, missing external data, or platform assumptions.
+
+## Known constraints
+
+- The original `paper_results_aer_final.do` expects globals to be edited manually and references `$pmgsy_code` before `settings.do` defines it.
+- The repo wrapper fixes those path assumptions without changing the vendored source.
+- Several consumption-related branches remain commented out upstream because they rely on data not included in the public release.
+
+## Immediate checks after the first run
+
+- Confirm that the first-stage discontinuity matches the paper.
+- Confirm that transportation and labor outcomes reproduce in direction and approximate magnitude.
+- Note which tables are created directly and which fail because of missing proprietary inputs.
+- Record generated files and run times in the research log.

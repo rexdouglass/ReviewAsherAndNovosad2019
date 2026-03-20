@@ -1,0 +1,38 @@
+---
+title: "Replication Workspace"
+---
+
+This site tracks the replication of *Rural Roads and Local Economic Development* and the supporting notes we will write around the public-use replication package.
+
+## What is already organized
+
+- The paper PDFs and archive downloads live under `inputs/`.
+- The extracted ICPSR package has been moved to `vendor/icpsr/109703-V2/`.
+- External dependencies now have a dedicated home under `external/`.
+- Repo-level working areas exist for `intermediate/`, `logs/`, and `outputs/`.
+- A wrapper Stata launcher in `scripts/` avoids editing the original vendor code just to set local paths.
+
+## Current replication boundary
+
+The local package is the public-use release. The authors' readme notes that some analysis branches depend on proprietary datasets and remain commented out in the original code. Our first pass should therefore focus on reproducing the public results that are available from the shipped data.
+
+One important archive caveat is now explicit: the published Table 1 balance column matches a no-extra-controls RD specification, while the archived `balance.do` file partials out the other balance variables and therefore does not reproduce the paper's printed RD cells exactly.
+
+## New reference pages
+
+- `file-manifest.qmd` now gives an exhaustive per-file description of every original upstream artifact.
+- `dependency-dag.qmd` now lays out the executable dependency graph and the recommended order for porting the Stata code to R.
+- `ground-truth-map.qmd` now maps paper tables, appendix tables, figures, and headline numeric claims to the scripts that should reproduce them.
+- `status-report.qmd` is now the generated dashboard: it rolls up port-fidelity status, constructor/mainsample reproducibility, medium-level scope counts, and the full machine-readable DAG.
+- `missing-inputs.qmd` now records the current best map of which upstream files should be recoverable from public replacements and which appear to be genuinely blocked.
+- `bpl-proxy.qmd` documents the synthetic `bpl_fam_village.dta` compatibility file, including why it unblocks the raw-build branch and why it still does not count as an independent reconstruction.
+
+## Next steps
+
+1. Investigate the remaining nonsample working-file divergence: the constructor now reaches exact `mainsample` agreement and about `98.8%` vendored working-file recall, but it still differs outside that sample on `4,311` vendor-only versus `41,990` rebuilt-only working keys.
+2. Decide whether to keep the new working-targeted PMGSY proxy fallback as the default constructor mode or split it into explicit `independent-ish` versus `checkpoint-aligned` rebuild modes.
+3. Recheck the spillover regressions and the weak `unemp_5k` / `unclass_5k` alignment now that the raw-build branch reaches the exact vendored mainsample count of `11,432`.
+4. Finish optimizing `ndvi_validation_table.R` so the rebuilt SHRUG inputs yield a full Appendix Table 1 render.
+5. Treat the BPL node, the widened PMGSY proxy fallback, the prep-layer checkpoint overlays/backfills, and the spillover builder's detailed-SECC backfills as `proxy-backed`, not `independently rebuilt`: they currently unblock the raw-build DAG, but they are still checkpoint-assisted.
+
+The companion pages summarize the paper, spell out the replication workflow, and provide a running research log.

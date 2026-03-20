@@ -1,0 +1,385 @@
+---
+title: "Generated Status Report"
+---
+
+```{r}
+source("../scripts/reporting_helpers.R")
+
+root <- find_project_root_from(getwd())
+readme_path <- file.path(root, "README.md")
+ground_truth_path <- file.path(root, "docs", "ground-truth-map.qmd")
+tracker <- read_replication_tracker(readme_path)
+main_objects <- parse_markdown_table_section(ground_truth_path, "Main paper objects")
+appendix_objects <- parse_markdown_table_section(ground_truth_path, "Appendix objects")
+paper_touchpoints <- read.csv(file.path(root, "tracking", "ground_truth_touchpoints.csv"), stringsAsFactors = FALSE, check.names = FALSE)
+code_metrics <- top_level_code_metrics(root)
+prep_metrics <- parse_colon_metrics(file.path(root, "outputs", "pmgsy", "aer_shrug_r", "build_reports", "prep_pmgsy_aer_report.txt"))
+run_note_metrics <- parse_colon_metrics(file.path(root, "outputs", "pmgsy", "aer_shrug_r", "build_reports", "create_pmgsy_aer_run_note.txt"))
+match_metrics <- parse_match_note(file.path(root, "intermediate", "tmp", "pmgsy", "pc01_hl_village_match_note.txt"))
+mode_report <- parse_mode_report(file.path(root, "outputs", "pmgsy", "mode_compare", "mode_comparison_report.txt"))
+dag_nodes <- read.csv(file.path(root, "tracking", "dag_nodes.csv"), stringsAsFactors = FALSE)
+dag_edges <- read.csv(file.path(root, "tracking", "dag_edges.csv"), stringsAsFactors = FALSE)
+
+main_public_objects <- main_objects[main_objects$`Port stage` != "proprietary branch", , drop = FALSE]
+main_path_targets <- dag_nodes$node_id[dag_nodes$track == "main-paper"]
+main_path_graph <- extract_subgraph(dag_nodes, dag_edges, main_path_targets)
+
+vendor_working_cols <- length(names(haven::read_dta(file.path(root, "vendor", "icpsr", "109703-V2", "data", "pmgsy", "pmgsy_working_aer.dta"), n_max = 0)))
+aligned_working_cols <- length(names(haven::read_dta(file.path(root, "outputs", "pmgsy", "mode_compare", "data", "aligned", "pmgsy_working_aer.dta"), n_max = 0)))
+strict_working_cols <- length(names(haven::read_dta(file.path(root, "outputs", "pmgsy", "mode_compare", "data", "strict", "pmgsy_working_aer.dta"), n_max = 0)))
+vendor_main_cols <- length(names(haven::read_dta(file.path(root, "vendor", "icpsr", "109703-V2", "data", "pmgsy", "pmgsy_working_aer_mainsample.dta"), n_max = 0)))
+aligned_main_cols <- length(names(haven::read_dta(file.path(root, "outputs", "pmgsy", "mode_compare", "data", "aligned", "pmgsy_working_aer_mainsample.dta"), n_max = 0)))
+strict_main_cols <- length(names(haven::read_dta(file.path(root, "outputs", "pmgsy", "mode_compare", "data", "strict", "pmgsy_working_aer_mainsample.dta"), n_max = 0)))
+
+published_status <- c("published output close", "published output matched")
+serious_status <- c("checkpoint matched", published_status)
+
+main_tracker <- tracker[tracker$surface == "main-paper", , drop = FALSE]
+appendix_tracker <- tracker[tracker$surface == "appendix", , drop = FALSE]
+processing_tracker <- tracker[tracker$surface == "data-processing", , drop = FALSE]
+proprietary_tracker <- tracker[tracker$surface == "proprietary", , drop = FALSE]
+
+mode_metrics <- split(mode_report$metrics, mode_report$metrics$mode)
+get_mode_value <- function(mode_name, key) {
+  mode_df <- mode_metrics[[mode_name]]
+  if (is.null(mode_df) || !nrow(mode_df)) {
+    return(NA_character_)
+  }
+  value <- mode_df$value[mode_df$key == key]
+  if (!length(value)) NA_character_ else value[[1]]
+}
+get_metric_value <- function(metric_df, key) {
+  value <- metric_df$value[metric_df$key == key]
+  if (!length(value)) {
+    return(NA_character_)
+  }
+  value[[1]]
+}
+
+main_output_diffs <- mode_report$output_diffs[nzchar(mode_report$output_diffs)]
+substantive_output_diffs <- main_output_diffs[!grepl("^run_manifest\\.txt:", main_output_diffs)]
+unchanged_outputs <- sum(grepl(": unchanged$", substantive_output_diffs))
+changed_outputs <- sum(grepl(": changed$", substantive_output_diffs))
+tested_outputs <- unchanged_outputs + changed_outputs
+
+aligned_summary <- data.frame(
+  Metric = c(
+    "Vendored working rows",
+    "Rebuilt working rows",
+    "Working overlap",
+    "Vendored recall",
+    "Rebuilt precision",
+    "Vendored mainsample rows",
+    "Rebuilt mainsample rows",
+    "Mainsample overlap",
+    "Vendor-only mainsample keys",
+    "Rebuilt-only mainsample keys"
+  ),
+  Value = c(
+    get_mode_value("aligned", "vendor_rows"),
+    get_mode_value("aligned", "rebuilt_rows"),
+    get_mode_value("aligned", "overlap"),
+    format_pct(get_mode_value("aligned", "vendor_recall"), 2),
+    format_pct(get_mode_value("aligned", "rebuilt_precision"), 2),
+    get_mode_value("aligned", "vendor_mainsample_rows"),
+    get_mode_value("aligned", "rebuilt_mainsample_rows"),
+    get_mode_value("aligned", "mainsample_overlap"),
+    get_mode_value("aligned", "vendor_only_mainsample"),
+    get_mode_value("aligned", "rebuilt_only_mainsample")
+  ),
+  stringsAsFactors = FALSE
+)
+
+strict_summary <- data.frame(
+  Metric = c(
+    "Vendored working rows",
+    "Rebuilt working rows",
+    "Working overlap",
+    "Vendored recall",
+    "Rebuilt precision",
+    "Vendored mainsample rows",
+    "Rebuilt mainsample rows",
+    "Mainsample overlap",
+    "Vendor-only mainsample keys",
+    "Rebuilt-only mainsample keys"
+  ),
+  Value = c(
+    get_mode_value("strict", "vendor_rows"),
+    get_mode_value("strict", "rebuilt_rows"),
+    get_mode_value("strict", "overlap"),
+    format_pct(get_mode_value("strict", "vendor_recall"), 2),
+    format_pct(get_mode_value("strict", "rebuilt_precision"), 2),
+    get_mode_value("strict", "vendor_mainsample_rows"),
+    get_mode_value("strict", "rebuilt_mainsample_rows"),
+    get_mode_value("strict", "mainsample_overlap"),
+    get_mode_value("strict", "vendor_only_mainsample"),
+    get_mode_value("strict", "rebuilt_only_mainsample")
+  ),
+  stringsAsFactors = FALSE
+)
+
+high_level <- data.frame(
+  Area = c(
+    "Paper replication, main public-use objects at published-output close or matched",
+    "Paper replication, main public-use objects at serious validation or better",
+    "Paper replication, appendix/public auxiliary nodes at published-output close or matched",
+    "Data-processing replication, nodes at checkpoint matched or better",
+    "Top-level Stata -> R structural mirroring",
+    "Constructor mode-stability on tested main-paper outputs",
+    "Checkpoint-aligned constructor vendored working-file recall",
+    "Strict constructor vendored working-file recall",
+    "Checkpoint-aligned constructor mainsample key agreement",
+    "Strict constructor mainsample key agreement"
+  ),
+  Value = c(
+    sprintf("%d / %d", sum(main_tracker$Status %in% published_status), nrow(main_tracker)),
+    sprintf("%d / %d", sum(main_tracker$Status %in% serious_status), nrow(main_tracker)),
+    sprintf("%d / %d", sum(appendix_tracker$Status %in% published_status), nrow(appendix_tracker)),
+    sprintf("%d / %d", sum(processing_tracker$Status %in% serious_status), nrow(processing_tracker)),
+    sprintf("%s / %s", code_metrics$value[code_metrics$metric == "Top-level R mirrors matched by basename"], code_metrics$value[code_metrics$metric == "Top-level Stata .do files"]),
+    sprintf("%d unchanged / %d changed across %d tested outputs", unchanged_outputs, changed_outputs, tested_outputs),
+    format_pct(get_mode_value("aligned", "vendor_recall"), 2),
+    format_pct(get_mode_value("strict", "vendor_recall"), 2),
+    sprintf("%s / %s overlap", get_mode_value("aligned", "mainsample_overlap"), get_mode_value("aligned", "vendor_mainsample_rows")),
+    sprintf("%s / %s overlap", get_mode_value("strict", "mainsample_overlap"), get_mode_value("strict", "vendor_mainsample_rows"))
+  ),
+  stringsAsFactors = FALSE
+)
+
+status_counts <- as.data.frame.matrix(table(tracker$surface, factor(tracker$Status, levels = status_levels)))
+status_counts$surface <- rownames(status_counts)
+status_counts <- status_counts[, c("surface", status_levels)]
+rownames(status_counts) <- NULL
+
+medium_counts <- rbind(
+  code_metrics,
+  data.frame(metric = "Main-paper objects in ground-truth map", value = nrow(main_objects), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper public-use objects", value = nrow(main_public_objects), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper tables", value = sum(grepl("^Table", main_objects$Object)), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper figures", value = sum(grepl("^Figure", main_objects$Object)), stringsAsFactors = FALSE),
+  data.frame(metric = "Appendix objects in ground-truth map", value = nrow(appendix_objects), stringsAsFactors = FALSE),
+  data.frame(metric = "Appendix tables", value = sum(grepl("^Table", appendix_objects$Object)), stringsAsFactors = FALSE),
+  data.frame(metric = "Appendix figures", value = sum(grepl("^Figure", appendix_objects$Object)), stringsAsFactors = FALSE),
+  data.frame(metric = "Tracked nodes in README", value = nrow(tracker), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper tracker nodes", value = nrow(main_tracker), stringsAsFactors = FALSE),
+  data.frame(metric = "Appendix/public auxiliary tracker nodes", value = nrow(appendix_tracker), stringsAsFactors = FALSE),
+  data.frame(metric = "Data-processing tracker nodes", value = nrow(processing_tracker), stringsAsFactors = FALSE),
+  data.frame(metric = "Proprietary/blocked tracker nodes", value = nrow(proprietary_tracker), stringsAsFactors = FALSE),
+  data.frame(metric = "DAG nodes", value = nrow(dag_nodes), stringsAsFactors = FALSE),
+  data.frame(metric = "DAG edges", value = nrow(dag_edges), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper DAG-path nodes", value = nrow(main_path_graph$nodes), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper DAG-path edges", value = nrow(main_path_graph$edges), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper DAG-path scripts", value = sum(main_path_graph$nodes$node_type == "script"), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper DAG-path datasets", value = sum(main_path_graph$nodes$node_type == "dataset"), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper DAG-path inputs", value = sum(main_path_graph$nodes$node_type == "input"), stringsAsFactors = FALSE),
+  data.frame(metric = "Main-paper DAG-path helpers", value = sum(main_path_graph$nodes$node_type == "helper"), stringsAsFactors = FALSE),
+  data.frame(metric = "Vendored working-file columns", value = vendor_working_cols, stringsAsFactors = FALSE),
+  data.frame(metric = "Aligned rebuilt working-file columns", value = aligned_working_cols, stringsAsFactors = FALSE),
+  data.frame(metric = "Strict rebuilt working-file columns", value = strict_working_cols, stringsAsFactors = FALSE),
+  data.frame(metric = "Vendored mainsample columns", value = vendor_main_cols, stringsAsFactors = FALSE),
+  data.frame(metric = "Aligned rebuilt mainsample columns", value = aligned_main_cols, stringsAsFactors = FALSE),
+  data.frame(metric = "Strict rebuilt mainsample columns", value = strict_main_cols, stringsAsFactors = FALSE)
+)
+
+node_type_counts <- as.data.frame.matrix(table(dag_nodes$track, dag_nodes$node_type))
+node_type_counts$track <- rownames(node_type_counts)
+node_type_counts <- node_type_counts[, c("track", setdiff(names(node_type_counts), "track"))]
+rownames(node_type_counts) <- NULL
+
+main_path_type_tab <- table(main_path_graph$nodes$node_type)
+main_path_node_type_counts <- as.data.frame(as.list(main_path_type_tab), stringsAsFactors = FALSE, check.names = FALSE)
+main_path_node_type_counts$scope <- "main-paper dag path"
+main_path_node_type_counts <- main_path_node_type_counts[, c("scope", setdiff(names(main_path_node_type_counts), "scope"))]
+
+prep_summary <- prep_metrics[prep_metrics$key %in% c("Comparison rows after key alignment", "Computed variables compared", "Exact matches", "Match share >= 0.99", "Blocked targets"), , drop = FALSE]
+run_summary <- run_note_metrics[run_note_metrics$key %in% c("PMGSY proxy mode requested", "PMGSY villages after collapse", "PMGSY villages matched to PC01 ids", "PMGSY fallback rows added from legacy SHRID proxy", "PMGSY proxy targeting scope", "working rows after _m_pmgsy == 3", "mainsample rows"), , drop = FALSE]
+match_summary <- match_metrics[match_metrics$key %in% c("Unique PMGSY village-name tuples after cleaning", "PC01 village-name tuples after SHRUG reconstruction", "Matched PMGSY village-name tuples", "Match share"), , drop = FALSE]
+
+dta_touchpoints <- data.frame(
+  scope = c(
+    "dta",
+    "dta",
+    "dta",
+    "process",
+    "process",
+    "process",
+    "process"
+  ),
+  object = c(
+    "pmgsy_working_aer_mainsample.dta",
+    "pmgsy_working_aer.dta",
+    "pmgsy_working_aer.dta",
+    "prep_pmgsy_aer",
+    "prep_pmgsy_aer",
+    "constructor mode comparison",
+    "pc01_hl_village_match.dta"
+  ),
+  touchpoint = c(
+    "Mainsample row count and key overlap",
+    "Vendored working-file recall in checkpoint-aligned mode",
+    "Rebuilt-only working-file tail in checkpoint-aligned mode",
+    "Derived variables compared at exact match",
+    "Derived variables compared at at least 99 percent row-wise agreement",
+    "Main-paper output stability under aligned vs strict constructor modes",
+    "PMGSY-to-PC01 village-name match coverage"
+  ),
+  ground_truth = c(
+    sprintf("%s vendored rows and exact key set", get_mode_value("aligned", "vendor_mainsample_rows")),
+    sprintf("%s vendored working rows", get_mode_value("aligned", "vendor_rows")),
+    "Zero excess rebuilt-only keys would be ideal",
+    sprintf("%s compared variables", get_metric_value(prep_metrics, "Computed variables compared")),
+    sprintf("%s compared variables", get_metric_value(prep_metrics, "Computed variables compared")),
+    sprintf("%d tested substantive output files", tested_outputs),
+    sprintf("%s cleaned PMGSY village-name tuples", get_metric_value(match_metrics, "Unique PMGSY village-name tuples after cleaning"))
+  ),
+  current_r = c(
+    sprintf("%s rebuilt rows, %s overlap, %s vendor-only, %s rebuilt-only", get_mode_value("aligned", "rebuilt_mainsample_rows"), get_mode_value("aligned", "mainsample_overlap"), get_mode_value("aligned", "vendor_only_mainsample"), get_mode_value("aligned", "rebuilt_only_mainsample")),
+    sprintf("%s overlap; recall %s", get_mode_value("aligned", "overlap"), format_pct(get_mode_value("aligned", "vendor_recall"), 2)),
+    sprintf("%s rebuilt-only working keys", get_mode_value("aligned", "rebuilt_only")),
+    sprintf("%s exact matches", get_metric_value(prep_metrics, "Exact matches")),
+    sprintf("%s variables at >= 0.99", get_metric_value(prep_metrics, "Match share >= 0.99")),
+    sprintf("%d unchanged, %d changed", unchanged_outputs, changed_outputs),
+    sprintf("%s matched tuples; share %s", get_metric_value(match_metrics, "Matched PMGSY village-name tuples"), get_metric_value(match_metrics, "Match share"))
+  ),
+  comparison_basis = c(
+    "Mode-comparison overlap metrics, aligned constructor",
+    "Mode-comparison overlap metrics, aligned constructor",
+    "Mode-comparison overlap metrics, aligned constructor",
+    "Prep-layer checkpoint comparison report",
+    "Prep-layer checkpoint comparison report",
+    "Mode-comparison output diff audit across tested main-paper files",
+    "PMGSY bridge reconstruction note"
+  ),
+  closeness = c(
+    "matched",
+    "close",
+    "not yet",
+    "partial",
+    "partial",
+    if (changed_outputs == 0) "matched" else "partial",
+    "partial"
+  ),
+  stringsAsFactors = FALSE
+)
+```
+
+This page is generated from the current repo state: the README tracker, the constructor/prep build reports, the mode-comparison harness, the vendored package tree, and the machine-readable DAG files under `tracking/`.
+
+## High Level
+
+### Port-fidelity and replication status
+
+```{r}
+knitr::kable(high_level, align = c("l", "l"))
+```
+
+### Current status counts by surface
+
+```{r}
+knitr::kable(status_counts, align = c("l", rep("r", ncol(status_counts) - 1)))
+```
+
+### Concrete ground-truthed touch points
+
+These are the specific points where we have compared the R port either to the paper/appendix or to shipped checkpoint data. The paper rows are curated and maintained in `tracking/ground_truth_touchpoints.csv`; the DTA/process rows are generated from the live build reports.
+
+#### Paper and appendix touch points
+
+```{r}
+knitr::kable(paper_touchpoints, align = c("l", "l", "l", "l", "l", "l", "l"))
+```
+
+#### DTA and process touch points
+
+```{r}
+knitr::kable(dta_touchpoints, align = c("l", "l", "l", "l", "l", "l", "l"))
+```
+
+### Current constructor and prep metrics
+
+```{r}
+knitr::kable(prep_summary, col.names = c("Prep Metric", "Value"))
+```
+
+#### Checkpoint-aligned constructor summary
+
+```{r}
+knitr::kable(aligned_summary, align = c("l", "r"))
+```
+
+#### Strict constructor summary
+
+```{r}
+knitr::kable(strict_summary, align = c("l", "r"))
+```
+
+```{r}
+knitr::kable(match_summary, col.names = c("PMGSY Match Metric", "Value"))
+```
+
+### Latest local constructor snapshot
+
+This section is intentionally transient: it reports the most recent local constructor run, which may differ from the stable `aligned` and `strict` mode-comparison summaries above.
+
+```{r}
+knitr::kable(run_summary, col.names = c("Latest local constructor metric", "Value"))
+```
+
+### Mode-stability check
+
+The mode comparison currently tests `balance`, `first_stage`, `family_index`, `transportation`, `labor`, `firms`, `agriculture`, and `running_var` under two constructor modes:
+
+- `aligned`: `proxy_reference_scope = "working"`
+- `strict`: `proxy_reference_scope = "none"`
+
+For the tested outputs, the current report finds `r unchanged_outputs` unchanged files and `r changed_outputs` changed files.
+
+```{r}
+knitr::kable(mode_report$step_status, align = c("l", "l", "l"))
+```
+
+## Medium Level
+
+### Inventory and code volume
+
+```{r}
+knitr::kable(medium_counts, col.names = c("Metric", "Value"), align = c("l", "r"))
+```
+
+### Mode-comparison overlap metrics
+
+```{r}
+knitr::kable(mode_report$metrics[, c("mode", "key", "value")], align = c("l", "l", "r"))
+```
+
+### DAG node mix
+
+```{r}
+knitr::kable(node_type_counts, align = c("l", rep("r", ncol(node_type_counts) - 1)))
+```
+
+### Main-paper DAG-path mix
+
+```{r}
+knitr::kable(main_path_node_type_counts, align = c("l", rep("r", ncol(main_path_node_type_counts) - 1)))
+```
+
+## Low Level
+
+### Full DAG
+
+```{r, results='asis'}
+cat(paste(build_mermaid_from_dag(dag_nodes, dag_edges), collapse = "\n"))
+```
+
+### DAG node inventory
+
+```{r}
+knitr::kable(dag_nodes, align = c("l", "l", "l", "l"))
+```
+
+### DAG edge inventory
+
+```{r}
+knitr::kable(dag_edges, align = c("l", "l"))
+```

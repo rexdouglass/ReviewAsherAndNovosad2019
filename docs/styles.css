@@ -1,0 +1,45 @@
+:root {
+  --road-ink: #1f1e1a;
+  --road-sand: #f4efe4;
+  --road-clay: #bd6d2a;
+  --road-olive: #6e7d45;
+  --road-border: #d9ccb2;
+}
+
+body {
+  background:
+    linear-gradient(180deg, rgba(244, 239, 228, 0.96), rgba(244, 239, 228, 0.96)),
+    radial-gradient(circle at top right, rgba(189, 109, 42, 0.12), transparent 35%);
+  color: var(--road-ink);
+}
+
+.navbar {
+  border-bottom: 1px solid var(--road-border);
+  background: rgba(244, 239, 228, 0.94);
+}
+
+.navbar-brand,
+.nav-link,
+h1,
+h2,
+h3 {
+  letter-spacing: 0.02em;
+}
+
+a {
+  color: var(--road-clay);
+}
+
+a:hover {
+  color: var(--road-olive);
+}
+
+.quarto-title-banner {
+  background: linear-gradient(135deg, rgba(189, 109, 42, 0.12), rgba(110, 125, 69, 0.12));
+  border-bottom: 1px solid var(--road-border);
+}
+
+pre,
+code {
+  border-radius: 0;
+}

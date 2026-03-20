@@ -1,0 +1,191 @@
+---
+title: "Missing Inputs"
+---
+
+This page records the current best understanding of the missing upstream inputs in the public replication package.
+
+The notes below are based on a web-research memo pasted into this project log on 2026-03-18. They are operational working assumptions for replication, not yet a line-by-line independently verified source audit.
+
+## Version-comparison note
+
+A follow-up openICPSR V1 versus V2 inventory check indicates that the public file surface did not change between the two archived versions.
+
+Working implication:
+
+- The missing upstream objects we care about do not appear to be files that existed in V1 and were later dropped from V2.
+- The public archive seems to have shipped the same 15 exposed data/code files in both versions.
+- That makes "lost in a later ICPSR update" a much weaker explanation than "never archived in either public release."
+
+## Main conclusion
+
+The public ICPSR package is good enough to reproduce much of the downstream analysis, but it is not a full upstream rebuild package. The missing inputs fall into four different groups:
+
+1. Public replacements likely exist, but the filenames in the original Stata code are older or internal names.
+2. Public raw data exist, but the authors only referenced their own extracted or collapsed Stata files.
+3. Author-constructed intermediates were used in the build but not archived.
+4. Some inputs come from restricted, proprietary, or government-only sources and are not realistically recoverable from the public archive alone.
+
+## High-value public replacements
+
+These are the first missing inputs worth pursuing because they appear to have public replacements.
+
+### SHRUG
+
+The original Stata code expects:
+
+- `shrug_pcec.dta`
+- `shrug_pc01r_key.dta`
+- `shrug_pc11r_key.dta`
+
+The memo's working interpretation is:
+
+- `shrug_pc01r_key.dta` likely maps to a public SHRUG rural PC01 village key file.
+- `shrug_pc11r_key.dta` likely maps to a public SHRUG rural PC11 village key file.
+- `shrug_pcec.dta` is probably not a distributed file at all, but an author merge of Population Census and Economic Census SHRUG modules.
+
+Operational implication:
+
+- We should stop treating these three filenames as proof that the data are unavailable.
+- We should instead target current SHRUG key, Census, Economic Census, PMGSY, SECC, SECC consumption, and spatial modules and reconstruct the missing author-side merge objects in R.
+
+### IHDS-II
+
+The file expected by the code is an author extract such as `2011_household_member_rural.dta`.
+
+The memo's working interpretation is:
+
+- IHDS-II itself is public through ICPSR.
+- The missing file is probably just a rural subset and merge product, not a restricted source.
+
+Operational implication:
+
+- This branch is likely recoverable with public data and a modest amount of preprocessing.
+
+### NSS 68th Round, Schedule 10
+
+The code expects a Stata-ready NSS file for the sectoral table.
+
+The memo's working interpretation is:
+
+- The underlying NSS microdata are public through India's microdata portal.
+- The missing `.dta` is probably just the authors' conversion from fixed-width ASCII.
+
+Operational implication:
+
+- This branch is likely recoverable, but only after obtaining the raw NSS files and converting them.
+
+## Likely author-generated but omitted
+
+These files look more like internal construction products than standard distributed datasets:
+
+- `pc01_hl_village_match.dta`
+- `districtkey.dta`
+- `statekey.dta`
+- `shrug_pcec.dta`
+
+Operational implication:
+
+- We should search for replacements or successor objects first.
+- If no replacement exists, these should be treated as author intermediates rather than "missing public downloads."
+
+## Likely blocked by retired or nonpublic sources
+
+These are the most serious blockers.
+
+### Retired PMGSY / OMMS scrape inputs
+
+The build scripts refer to raw CSVs such as:
+
+- `sp5.csv`
+- `hc.csv`
+- `hc2.csv`
+- `rwpw.csv`
+- `crvw.csv`
+- `crvw2.csv`
+- `ppw.csv`
+
+The memo's working interpretation is:
+
+- These came from the old OMMS portal.
+- That portal is gone or substantially changed.
+- The authors did not archive the raw scrape bundle in the public package.
+
+Operational implication:
+
+- We should not assume the upstream PMGSY raw-build chain can be made fully reproducible from the current package alone.
+- The practical fallback is to rely on shipped downstream checkpoints and any successor PMGSY data modules in SHRUG.
+
+### SECC household microdata
+
+The missing files include:
+
+- `village_collapsed_master_dupsdrop.dta`
+- `village_consumption_imputed_pc01.dta`
+
+The memo's working interpretation is:
+
+- The raw SECC household microdata used to build these files are effectively restricted.
+- Public substitutes may exist through SHRUG village-level SECC modules.
+
+Operational implication:
+
+- We should pursue SHRUG module replacements rather than trying to recover the original raw SECC extraction pipeline.
+
+### BPL 2002
+
+The code expects:
+
+- `bpl_fam_village.dta`
+
+The memo's working interpretation is:
+
+- This is derived from Ministry of Rural Development microdata.
+- There is no normal public researcher download path.
+
+Operational implication:
+
+- The original input remains blocked unless the authors or Ministry provide access.
+- A local checkpoint-derived compatibility file now exists under `external/bpl/bpl_fam_village.dta`, built from the shipped `pmgsy_working_aer.dta`.
+- That proxy unblocks path resolution and merge-interface testing, but it does not change the access status of the original BPL source.
+- Because these variables are controls rather than headline outcomes, a no-BPL sensitivity path may eventually be worth considering.
+
+### Village coordinates
+
+The missing geographic helper is:
+
+- `village_coords_clean.dta`
+
+The memo's working interpretation is:
+
+- This may derive from licensed ML Infomap spatial data.
+- A free substitute may exist through SHRUG spatial statistics, but not as the exact original file.
+
+Operational implication:
+
+- Treat the exact original file as plausibly unrecoverable from public sources.
+- Prefer a documented substitute if the spillover or geographic branches are reopened.
+
+## What we should search for first
+
+If we resume external acquisition work, the search order should be:
+
+1. Current SHRUG downloads that can replace `shrug_pc01r_key.dta`, `shrug_pc11r_key.dta`, `shrug_pcec.dta`, and the SECC-derived village aggregates.
+2. Public IHDS-II files needed to rebuild the rural household-member extract.
+3. NSS 68th Round Schedule 10 unit records plus a usable parsing path.
+4. Any archived or successor PMGSY / OMMS extracts, while assuming the raw 2015 scrape may remain unrecoverable.
+5. Direct author contact only for the genuinely blocked pieces: the original BPL 2002 input, omitted author intermediates, and possibly the habitation match.
+
+## Current working rule
+
+Until replacement inputs are actually downloaded and mapped, the downstream R replication should continue to validate against:
+
+- the paper and appendix for published outputs
+- the shipped vendored `.dta` files for checkpoint states
+
+The missing-input search should serve the upstream rebuild only, not block continued validation of the public-use analysis branch.
+
+For BPL specifically, the current repo state is:
+
+- original source still unavailable
+- compatibility filename now satisfied by a documented checkpoint-derived proxy
+- any node depending on that proxy remains `proxy-backed`

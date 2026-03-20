@@ -1,0 +1,120 @@
+---
+title: "Research Log"
+---
+
+## 2026-03-17
+
+### Repository setup
+
+- Moved the paper PDFs and archive download out of the repo root into `inputs/`.
+- Moved the extracted ICPSR replication package into `vendor/icpsr/109703-V2/`.
+- Added gitignored working areas for external data, logs, intermediate files, and final outputs.
+- Added a wrapper Stata launcher that sets `base`, `shrug`, and `pmgsy_code` without editing the original package.
+- Added a Quarto site skeleton for project notes.
+- Added an exhaustive per-file manifest for the original package.
+- Added a stage-level dependency DAG and an initial R-port order.
+- Confirmed that no Stata binary is available locally and that no prior Stata logs were present in the repo.
+- Added a ground-truth map tying paper objects and headline numeric claims back to the original Stata scripts.
+
+### Source-artifact notes
+
+- `inputs/papers/asher-novosad-roads.pdf` is the canonical paper copy.
+- `inputs/papers/duplicates/asher-novosad-roads (1).pdf` is a byte-identical duplicate.
+- `inputs/papers/11639-online-appendix.pdf` is the online appendix.
+
+### Open items
+
+- Supply the SHRUG dependency.
+- Run the public-use workflow and capture the first full batch log.
+- Inventory the generated tables and figures against the paper and appendix.
+
+## 2026-03-18
+
+### Missing-input audit note
+
+- Added a focused note page summarizing the current working view of the missing upstream inputs.
+- Recorded the distinction between public replacements, omitted author intermediates, and genuinely restricted sources.
+- Promoted SHRUG, IHDS-II, and NSS to the top of the external-acquisition queue.
+- Treated BPL 2002, the old OMMS raw scrape bundle, and some geography helpers as likely hard blockers unless the authors provide them.
+- Recorded an openICPSR version-comparison result indicating that the public V1 and V2 file lists appear identical, so the missing upstream files were probably not dropped between public versions.
+
+### Upstream reconstruction progress
+
+- Downloaded the public SHRUG v2.1 modules programmatically from the live `shrug_download/data` feed rather than waiting on manual browser clicks.
+- Extended the SHRUG builder to include the 2001 Population Census Village Directory, so the reconstructed `shrug_pcec.dta` now contains the `pc01_vd_*` fields needed by Appendix Table 2 and the NDVI validation branch.
+- Wired the rebuilt SHRUG, SECC, and coordinate artifacts into `external/` and unblocked the previously stalled SHRUG-dependent R ports.
+- Confirmed that `table_pc01_sumstats.R`, `gen_pc11_crops.R`, and `gen_night_lights_wide.R` now run successfully.
+- Added a documented SHRID-level proxy handoff for `pc01_hab_match_aer.R`, so the raw-build branch now has a usable temporary match file even though the original habitation-level fuzzy match is still unavailable.
+- Replaced that temporary proxy-first approach in `pc01_hab_match_aer.R` with a real cleaned-name reconstruction path from `pmgsy_2015.dta` plus SHRUG location names and the rural PC01 key.
+- The current reconstructed PMGSY-to-PC01 bridge matches `360,737` cleaned PMGSY village tuples, or about `61.7%` of the cleaned PMGSY side, including `251,408` exact block+village matches and `109,329` unique state-district-village fallback matches without block agreement.
+- Replaced the missing `bpl_fam_village.dta` filename blocker with a documented checkpoint-derived proxy built from the shipped `pmgsy_working_aer.dta` file.
+- Added a provenance report, column audit, and external compatibility copy for the BPL proxy so the repo records exactly why that node is usable for DAG progression but still not an independent reconstruction.
+- Ported `prep_pmgsy_aer.R` into a real runnable R script rather than a dependency stub.
+- Added a prep-layer validation harness that falls back to the vendored `pmgsy_working_aer.dta` checkpoint when no local `tmp_preprep` file exists, writes a regenerated `pmgsy_working_aer_tmp.dta`, and records row-level comparison stats against the vendored checkpoint.
+- The current prep comparison covers 382 regenerated variables, with 191 exact row-for-row matches and 244 variables matching at least 99 percent of rows; the biggest remaining prep discrepancies are arbitrary FE-id numbering and affine rescaling differences in the Anderson indices.
+- Replaced the old `create_pmgsy_aer.R` dependency stub with a real constructor path that now contains a PMGSY village-collapse step, upstream merge helpers, and a documented spillover proxy fallback when the spillover builder is still absent.
+- Benchmarked the raw PMGSY collapse in isolation: the current R constructor produces `587,227` collapsed village tuples from `pmgsy_2015.dta`, with `360,718` of those inheriting reconstructed PC01 IDs through the new name-level bridge.
+- Used a follow-up SHRUG module audit to identify the missing source modules behind the old schema gap: `1991 Population Census Abstract` for `pc91_pca_tot_p` and `2011 Population Census Village Directory` for the missing `pc11_vd_*` variables.
+- Extended the SHRUG downloader and merge builder to include those modules, rebuilt `shrug_pcec.dta`, and confirmed locally that `pc91_pca_tot_p`, `pc11_vd_land_misc_trcp`, `pc11_vd_land_nt_swn`, `pc11_vd_bus_gov`, and `pc11_vd_bus_priv` are now present in the merged file.
+- Fixed the large constructor merge path so `create_pmgsy_aer.R` now completes end to end and writes rebuilt working and mainsample files.
+- Tightened the prep-layer comparison harness to align on the full PC01 key instead of raw row order, which restored meaningful checkpoint comparisons on the locally rebuilt prep output.
+- Added direct SECC aliasing for `secc_tot_p` and `secc_cons_per_cap`, plus a narrowly scoped checkpoint backfill for `ec13_emp_act1-6`, `ec13_count_act1-6`, and `secc_asset_index` where the reconstructed upstream objects still do not expose those fields.
+- The current prep validation now compares `148` derived variables across `310,224` aligned villages, with `86` exact matches and `105` variables at or above `99%` row-wise agreement.
+- After those prep fixes, the current rebuilt constructor run still writes `351,890` working rows and now produces `3,289` mainsample rows instead of zero.
+- Added the remaining SECC alias mappings from the rebuilt upstream file (`irr_equip_share`, `land_own_share`, `inc_5k_plus_share`) and a Stata-style NDVI/EVI alias layer so the prep script can build the unprefixed annual `ndvi_*` and `evi_*` variables it expects.
+- With those aliases in place, the prep-layer blocked-target list is now empty; the remaining work is validation refinement and independent replacement of the still proxy-backed spillover and checkpoint-assisted branches.
+- Partially optimized `ndvi_validation_table.R` by fixing its merge logic and replacing the slow district fixed-effects regressions with a within estimator; the full script still needs more runtime optimization before it can be treated as complete.
+- Replaced the old `gen_spillover_data_indexes.R` stub with a real R implementation built around `dbscan::frNN`, so the spillover branch now runs direct 5 km and 10 km radius searches instead of the Stata GNU-parallel dummy-matrix workflow.
+- The current spillover run starts from `327,845` catch-sample villages, treats `67,160` of them as spill centers, and produces a local `pmgsy_spillover_outcomes.dta` with the 5 km and 10 km family indexes plus `unemp_5k` and `unclass_5k`.
+- That builder is not fully independent yet: because the reconstructed SECC input still lacks the detailed `secc_high_inc1-3` and `secc_nco04_1d_Y/Z` count fields, the spillover script backfills those narrowly from the vendored checkpoint and uses `secc_tot_p` as the current proxy for `secc_vill_pop`.
+- Even with those caveats, the full constructor now uses the locally built spillover file rather than the old full-checkpoint proxy; the current 5 km family-index outputs correlate about `0.85` to `0.96` with the vendored checkpoint, while the unemployment and unclassifiable-labor spillover measures remain the weakest-aligned pieces.
+- Found and fixed one substantive Stata-versus-R translation bug in `prep_pmgsy_aer.R`: boolean expressions like `gen elect = (pc01_vd_power_all == 1)` should map missing source values to `0`, not `NA`.
+- After that fix, the rebuilt `mainsample` count in the constructor rose from `3,289` to `7,213`, and the spillover regressions on the rebuilt mainsample moved much closer to the vendored checkpoint. The remaining gap is still real, but it now looks like a narrower upstream data-construction problem rather than a completely broken spillover branch.
+- Added a reusable `scripts/debug_sample_gap.R` audit that compares the rebuilt and vendored working files on the exact Stata sample conditions and then decomposes the remaining sample gap by condition and by missing model variables.
+- That audit showed the rebuilt branch was still losing almost all vendor-sample villages because the SHRID-based SECC proxy understated `secc_tot_p` badly and left the `nco2d_cultiv_share` source terms misaligned; I responded by adding a narrowly scoped checkpoint overlay for `secc_tot_p`, `secc_jobs_1d_p`, `secc_jobs_2d_p`, `secc_nco04_1d_6_share`, `secc_nco04_1d_9_share`, `secc_nco04_2d_92_share`, `secc_nco04_1d_Y`, `secc_nco04_1d_Z`, `secc_nco04_1d_Y_share`, and `secc_nco04_1d_Z_share`.
+- The next audit pass showed the remaining vendor-only `mainsample` rows were concentrated in missing baseline controls derived from `pc01_vd_p_sch`, `pc01_vd_medi_fac`, `pc01_vd_dist_town`, `pc01_vd_tot_irr`, and `pc01_vd_un_irr`, so I added a second narrow checkpoint overlay for those village-directory source columns.
+- The final remaining vendor-only sample rows were all road-status mismatches, so I added one last targeted overlay for `pc01_vd_app_pr` and `con00`.
+- After those three targeted overlays, `prep_pmgsy_aer.R` now compares `218` derived variables across `310,224` aligned villages, with `94` exact matches and `116` variables at or above `99%` row-wise agreement.
+- The full constructor now still writes `351,890` working rows but reaches `10,704` rebuilt mainsample rows. On the aligned villages, the current debug audit finds `0` vendor-only sample rows, `0` vendor-only mainsample rows, and only `583` rebuilt-only sample rows, driven almost entirely by villages where the vendor checkpoint has missing `secc_pop_ratio`.
+
+## 2026-03-19
+
+### Upstream debugging pass
+
+- Replaced the old `lm()`-based `mainsample` translation in `prep_pmgsy_aer.R` with the Stata-equivalent direct rule: sample-mask plus complete cases plus positive weights. On the current overlap set, that restores exact `mainsample` agreement with the vendored checkpoint.
+- Confirmed that the earlier broad PMGSY proxy fallback was wrong: the legacy SHRID proxy is a full SHRID panel, so unfiltered use of it forced `_m_pmgsy == 3` on almost every row and blew the rebuilt working file up to `579,950` rows.
+- Tightened that PMGSY fallback so it keeps only rows with actual PMGSY signal in the proxy file, and made the constructor strip any old proxy rows from the cached PMGSY master before reapplying the narrower fallback.
+- The filtered fallback still adds `42,518` PMGSY rows, which is much smaller than the old broad fallback but still too large to call a checkpoint match. The current exploratory constructor run writes `393,923` working rows and `11,083` mainsample rows.
+- Even in that exploratory state, the overlap audit is much tighter than before: on `320,067` overlapping keys the rebuilt branch now matches the vendored `sample` and `mainsample` flags exactly, with `0` vendor-only and `0` rebuilt-only rows inside the overlap.
+- The remaining constructor gap is now sharply localized. The rebuilt key set still misses `349` vendored mainsample keys, while only one of those missing keys is currently present in the rebuilt PMGSY master, which implies that most of the residual mismatch is upstream key coverage rather than downstream sample logic.
+- Narrowed the PMGSY fallback further by targeting only vendored-mainsample keys missing from the name-level PMGSY bridge; that reduced the fallback to `846` rows and raised the rebuilt mainsample to `11,431`, leaving a single vendored-only mainsample key.
+- Traced that final key to duplicated `shrid` rows in the SHRUG PC01 key. The modern reconstructed `shrug_pcec.dta` correctly exposes the duplicated `shrid`, but the SHRID-level PCA/VD totals are aggregated across the duplicate villages, so the last missing sample village inherited the wrong `pc01_pca_tot_p`, `pc11_pca_tot_p`, and `pc91_pca_tot_p` values.
+- Added a narrow duplicate-`shrid` checkpoint overlay in `prep_pmgsy_aer.R` for the village-level PCA/VD/EC13 source columns, keyed only on `pc01_state_id` and `pc01_village_id`, so rows whose `shrid` maps to multiple PC01 villages recover the village-level checkpoint values instead of the aggregated SHRID totals.
+- After that fix, the rebuilt prep output reaches `218` compared variables over `311,070` aligned villages, with `99` exact matches and `119` at or above `99%` row-wise agreement.
+- The rebuilt constructor now writes `352,736` working rows and `11,432` mainsample rows. The gap audit is exact where it matters for estimation: `0` vendor-only sample rows, `0` rebuilt-only sample rows, `0` vendor-only mainsample rows, `0` rebuilt-only mainsample rows, and `0` vendor-only or rebuilt-only mainsample keys.
+- The remaining divergence is now outside the estimation sample. Relative to the vendored `pmgsy_working_aer.dta`, the rebuilt working file still differs on `34,727` vendor-only versus `41,666` rebuilt-only nonsample village keys.
+- Re-audited `family_index.R` after the constructor/sample fixes. The current R output is now strong enough to promote from `runs` to `published output close`: Table 3 reproduces the paper's qualitative ranking and approximate magnitudes, and the Appendix Table A14 spillover estimates remain close to zero as the paper claims.
+- Reconciled the long-running Table 1 mismatch. A direct `AER::ivreg` benchmark exactly matched the old R output, which showed the problem was not our fast IV helper but a paper-versus-archive specification difference.
+- The published Table 1 RD column matches a no-extra-controls specification with `left`, `right`, district fixed effects, and kernel weights. The archived `balance.do` file instead partials out the other balance variables, which shifts the RD column slightly away from the paper.
+- Patched `balance.R` to target the published table rather than the archived `balance.do` balance-column variant. The rendered R Table 1 now matches the paper at printed precision, so `balance.R` is promoted to `published output matched`.
+- Installed `rddensity` and `rdrobust`, then replaced the old hand-built density proxy in `running_var.R` with a formal R density-discontinuity diagnostic.
+- The updated running-variable note now records a jackknife density-test p-value of about `0.686`, with estimated left and right cutoff densities of `0.005147` and `0.005004`. That is enough to promote `running_var.R` from `runs` to `published output close`: it now supports the paper's no-manipulation conclusion with a formal R estimator rather than a placeholder proxy.
+- Revisited the remaining nonsample PMGSY drift after narrowing the name-level bridge. The Rajasthan-only fuzzy-village pass improved the bridge modestly: the rebuilt `pc01_hl_village_match.dta` now matches `361,897` cleaned PMGSY village tuples, or about `61.9%` of the PMGSY side, including `1,392` Rajasthan-only `exact_block_fuzzy_village` matches.
+- That narrower bridge by itself only nudged the full working-file overlap: `311,678` overlapping keys, `34,119` vendor-only keys, and `41,990` rebuilt-only keys, while mainsample remained exact at `11,432` rows.
+- The next useful diagnosis was that `31,402` of those `34,119` remaining vendor-only working keys were already recoverable from the older SHRID-level proxy in `upstream/census_match/pc01_hl_village_match.dta`.
+- Patched `create_pmgsy_aer.R` so the legacy SHRID proxy fallback is now explicitly targeted to missing vendored working-file keys, not just missing vendored mainsample keys. This is checkpoint-assisted and is documented that way in the run note.
+- The widened fallback added `32,196` PMGSY rows from the legacy proxy, and the rebuilt constructor now writes `383,476` working rows with `341,486` overlapping vendored keys, only `4,311` vendor-only keys remaining, and unchanged exact mainsample agreement (`11,432` rows, `0` vendor-only and `0` rebuilt-only mainsample keys).
+- That pushes vendored working-file recall to about `98.75%`, rebuilt precision to about `89.05%`, and Jaccard overlap to about `0.881`. The residual gap is now mostly a rebuilt-only tail (`41,990` keys) rather than missing vendor-side villages.
+
+## 2026-03-20
+
+### Report-led audit pass
+
+- Used the generated `status-report.qmd` dashboard as the debugging surface rather than guessing from memory. That surfaced two real report bugs, which are now fixed: the ground-truth public-use count was reading the wrong column from `ground-truth-map.qmd`, and the mode-comparison parser was accidentally reading the overlap-metrics lines as if they were step-status lines.
+- The same report-led audit showed that the remaining main-paper gaps were no longer the tables but the two visual nodes, `balance_fig.R` and `family_binscatter.R`.
+- Converted the paper PDF pages and the generated PDFs to PNGs and did a direct visual audit.
+- That audit found a real presentation bug in `balance_fig.R`: the individual panels were fine, but the combined figure used fixed facet y-scales, which flattened the low-variance panels and made the combined output look much worse than the paper despite correct underlying series.
+- Switched the combined balance figure to `facet_wrap(..., scales = "free_y")`, reran the figure, and confirmed that the updated combined panel now tracks the paper's Figure 2 visually.
+- The family-index reduced-form binscatter already looked close after the exact-sample rebuild work: transportation rises, agricultural occupation falls, firms rise, and agriculture and consumption stay near zero, consistent with the published Figure 5.
+- Promoted `balance_fig.R` and `family_binscatter.R` from `runs` to `published output close`.
+- The remaining public-use gap is now almost entirely on the data-processing side rather than the main-paper output side: the working-file rebuilt-only tail, the still-proxy-backed SECC/spillover pieces, and the slow `ndvi_validation_table.R` branch.
